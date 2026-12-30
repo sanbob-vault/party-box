@@ -1,4 +1,5 @@
 import { optionLetter, withPlural } from '../shared/format';
+import { Garland } from '../shared/Garland';
 import { TimerNumber } from '../shared/Timer';
 import type { QuestionView, RevealView } from '../shared/types';
 import type { HostCommand } from './commands';
@@ -17,22 +18,6 @@ interface QuestionScreenProps extends ScreenBaseProps {
 
 interface RevealScreenProps extends ScreenBaseProps {
   view: RevealView;
-}
-
-function Garland({ round, total }: { round: number; total: number }) {
-  if (total > 16) {
-    return null;
-  }
-  return (
-    <div class="garland" aria-hidden="true">
-      {Array.from({ length: total }, (_, index) => {
-        const number = index + 1;
-        const className =
-          number < round ? 'bulb is-done' : number === round ? 'bulb is-current' : 'bulb';
-        return <span key={number} class={className} />;
-      })}
-    </div>
-  );
 }
 
 function promptClass(prompt: string, extra?: string): string {

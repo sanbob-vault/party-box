@@ -28,5 +28,14 @@ export function secondsLabel(seconds: number): string {
 }
 
 export function isLocalhost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]' ||
+    hostname === '::1'
+  );
+}
+
+export function normalizeRoomCodeInput(raw: string): string {
+  return raw.replace(/\s+/g, '').toUpperCase().slice(0, 4);
 }
