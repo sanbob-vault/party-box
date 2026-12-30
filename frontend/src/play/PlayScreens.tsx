@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { optionLetter, secondsLabel, withPlural } from '../shared/format';
-import { Garland } from '../shared/Garland';
+import { RoundProgress } from '../shared/RoundProgress';
 import { TimerNumber } from '../shared/Timer';
 import type {
   FinishedView,
@@ -173,7 +173,7 @@ export function QuestionScreen({
           <p class="eyebrow">
             Вопрос {view.round} из {view.rounds_total}
           </p>
-          <Garland round={view.round} total={view.rounds_total} />
+          <RoundProgress round={view.round} total={view.rounds_total} />
         </div>
         <div class="timer play-timer">
           <TimerNumber
@@ -276,7 +276,7 @@ export function RevealScreen({ view, revision, playerId }: RevealScreenProps) {
           <p class="eyebrow">
             Вопрос {view.round} из {view.rounds_total}
           </p>
-          <Garland round={view.round} total={view.rounds_total} />
+          <RoundProgress round={view.round} total={view.rounds_total} />
         </div>
         <div class="play-next">
           <span>Дальше через</span>

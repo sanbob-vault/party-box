@@ -64,7 +64,7 @@ test('ведущий и два игрока проходят партию, пе�
       'answer должен совпадать с одним из вариантов',
     );
 
-    await host.locator('.pack-card').filter({ hasText: 'Тестовый новогодний квиз' }).click();
+    await host.locator('.pack-card').filter({ hasText: 'Тестовый квиз' }).click();
     const roundsInput = host.locator('.setup-fields input[type="number"]').nth(0);
     const secondsInput = host.locator('.setup-fields input[type="number"]').nth(1);
     await expect(roundsInput).toHaveValue('4');
@@ -123,7 +123,7 @@ test('ведущий и два игрока проходят партию, пе�
     await host.getByRole('button', { name: 'Начать игру' }).click();
     await expect(host.getByText('Вопрос 1 из 2')).toBeVisible();
     await expect(host.locator('.question-prompt')).toHaveText(
-      'Какой салат традиционно готовят на Новый год?',
+      'Какой город является столицей Франции?',
     );
     await expect(host.locator('.option-card')).toHaveCount(4);
     await expect(host.locator('.option-card.is-correct')).toHaveCount(0);
@@ -136,8 +136,8 @@ test('ведущий и два игрока проходят партию, пе�
       await expect(player.locator('.play-result-option')).toHaveCount(0);
       await expect(player.locator('.result-banner')).toHaveCount(0);
       await expect(player.getByText('Пояснение')).toHaveCount(0);
-      await expect(player.getByText('Оливье — главный герой новогоднего стола.')).toHaveCount(0);
-      await expect(player.getByText('Кто главный волшебник Нового года?')).toHaveCount(0);
+      await expect(player.getByText('Париж — столица Франции.')).toHaveCount(0);
+      await expect(player.getByText('Какая планета самая большая в Солнечной системе?')).toHaveCount(0);
     }
 
     const lateSession = await openPlayer(browser);
@@ -153,8 +153,8 @@ test('ведущий и два игрока проходят партию, пе�
       await lateSession.context.close();
     }
 
-    await answerButton(alice, 'Оливье').click();
-    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Оливье');
+    await answerButton(alice, 'Париж').click();
+    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Париж');
     await expect(alice.getByText('Ответ принят. Ждём остальных…')).toBeVisible();
     const disabledFlags = await alice
       .locator('.play-answer')
@@ -179,36 +179,36 @@ test('ведущий и два игрока проходят партию, пе�
     await host.reload();
     await expect(host.getByText('Вопрос 1 из 2')).toBeVisible();
     await expect(host.locator('.question-prompt')).toHaveText(
-      'Какой салат традиционно готовят на Новый год?',
+      'Какой город является столицей Франции?',
     );
     await expect(host.locator('.answered-text')).toContainText('1');
     await expect(host.getByRole('button', { name: 'Показать ответ' })).toBeEnabled();
 
     await alice.reload();
-    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Оливье');
+    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Париж');
     await expect(alice.getByText('Ответ принят. Ждём остальных…')).toBeVisible();
     await expect(alice.locator('.play-answer').nth(1)).toBeDisabled();
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
 
     // --- Вскрытие вопроса 1 ---
-    await answerButton(boris, 'Борщ').click();
+    await answerButton(boris, 'Лондон').click();
 
-    await expect(host.locator('.option-card.is-correct')).toContainText('Оливье');
+    await expect(host.locator('.option-card.is-correct')).toContainText('Париж');
     await expect(host.locator('.option-card.is-correct .option-count')).toHaveText('1 ответ');
     await expect(
-      host.locator('.option-card.is-wrong').filter({ hasText: 'Борщ' }).locator('.option-count'),
+      host.locator('.option-card.is-wrong').filter({ hasText: 'Лондон' }).locator('.option-count'),
     ).toHaveText('1 ответ');
     await expect(host.locator('.note-card')).toContainText(
-      'Оливье — главный герой новогоднего стола.',
+      'Париж — столица Франции.',
     );
-    await expect(host.locator('.answer-callout')).toContainText('Оливье');
+    await expect(host.locator('.answer-callout')).toContainText('Париж');
     await expect(host.locator('.score-row').filter({ hasText: 'Аня' })).toContainText('1');
     await expect(host.locator('.score-row').filter({ hasText: 'Борис' })).toContainText('0');
 
     await expect(alice.locator('.result-banner')).toContainText('Верно!');
     await expect(alice.locator('.result-banner')).toContainText('+1 балл');
-    await expect(alice.locator('.play-result-option.is-correct')).toContainText('Оливье');
+    await expect(alice.locator('.play-result-option.is-correct')).toContainText('Париж');
     await expect(alice.locator('.play-result-option.is-correct')).toContainText(
       'Ваш ответ · верно',
     );
@@ -219,8 +219,8 @@ test('ведущий и два игрока проходят партию, пе�
       'Правильный ответ',
     );
     await expect(boris.locator('.play-result-option.is-wrong')).toContainText('Ваш выбор');
-    await expect(boris.locator('.play-result-option.is-wrong')).toContainText('Борщ');
-    await expect(boris.getByText('Кто главный волшебник Нового года?')).toHaveCount(0);
+    await expect(boris.locator('.play-result-option.is-wrong')).toContainText('Лондон');
+    await expect(boris.getByText('Какая планета самая большая в Солнечной системе?')).toHaveCount(0);
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
@@ -229,23 +229,23 @@ test('ведущий и два игрока проходят партию, пе�
     await host.getByRole('button', { name: 'Следующий вопрос' }).click();
     for (const page of [host, alice, boris]) {
       await expect(page.getByText('Вопрос 2 из 2')).toBeVisible();
-      await expect(page.getByText('Кто главный волшебник Нового года?')).toBeVisible();
+      await expect(page.getByText('Какая планета самая большая в Солнечной системе?')).toBeVisible();
       await expect(page.locator('.note-card')).toHaveCount(0);
       await expect(page.locator('.option-card.is-correct')).toHaveCount(0);
       await expect(page.locator('.result-banner')).toHaveCount(0);
     }
     await expect(host.locator('.answered-text')).toContainText('0');
 
-    await answerButton(alice, 'Дед Мороз').click();
-    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Дед Мороз');
-    await answerButton(boris, 'Кощей').click();
+    await answerButton(alice, 'Юпитер').click();
+    await expect(alice.locator('.play-answer.is-accepted')).toContainText('Юпитер');
+    await answerButton(boris, 'Марс').click();
 
-    await expect(host.locator('.option-card.is-correct')).toContainText('Дед Мороз');
-    await expect(host.locator('.note-card')).toContainText('Приходит с подарками и Снегурочкой.');
+    await expect(host.locator('.option-card.is-correct')).toContainText('Юпитер');
+    await expect(host.locator('.note-card')).toContainText('Юпитер — газовый гигант и самая большая планета.');
     await expect(host.locator('.score-row').filter({ hasText: 'Аня' })).toContainText('2');
     await expect(alice.locator('.result-banner')).toContainText('Верно!');
     await expect(boris.locator('.result-banner')).toContainText('Не угадали');
-    await expect(alice.locator('.play-result-option.is-correct')).toContainText('Дед Мороз');
+    await expect(alice.locator('.play-result-option.is-correct')).toContainText('Юпитер');
 
     // Вскрытие длится 5 секунд и само сменяется финалом.
     await expect(host.getByRole('heading', { name: 'Финал' })).toBeVisible({ timeout: 9_000 });
@@ -328,7 +328,7 @@ test('длинные тексты и шесть вариантов не лома
     await host.goto('/host');
     await host
       .locator('.pack-card')
-      .filter({ hasText: 'Очень длинный новогодний квиз' })
+      .filter({ hasText: 'Очень длинный квиз' })
       .click();
     const roundsInput = host.locator('.setup-fields input[type="number"]').nth(0);
     await expect(roundsInput).toHaveValue('1');
@@ -345,13 +345,13 @@ test('длинные тексты и шесть вариантов не лома
 
     await host.getByRole('button', { name: 'Начать игру' }).click();
     await expect(host.getByText('Вопрос 1 из 1')).toBeVisible();
-    await expect(host.locator('.question-prompt')).toContainText('В новогоднюю ночь мы решили проверить');
+    await expect(host.locator('.question-prompt')).toContainText('В этот вечер мы решили проверить');
     await expect(host.locator('.option-card')).toHaveCount(6);
     await expect(host.locator('.option-card').last()).toContainText(
       'Шестой, самый последний длинный вариант',
     );
     await expect(alice.locator('.play-answer')).toHaveCount(6);
-    await expect(alice.locator('.play-prompt')).toContainText('В новогоднюю ночь мы решили проверить');
+    await expect(alice.locator('.play-prompt')).toContainText('В этот вечер мы решили проверить');
     await expect(alice.locator('.play-answer').last()).toContainText(
       'Шестой, самый последний длинный вариант',
     );
@@ -398,7 +398,7 @@ test('устаревшие сохранённые сессии возвраща�
     await host.goto('/host');
     await host.evaluate(() => {
       localStorage.setItem(
-        'newyear.host.v1',
+        'quiz.host.v1',
         JSON.stringify({ code: 'NOPE', token: 'stale-host-token' }),
       );
     });
@@ -406,13 +406,13 @@ test('устаревшие сохранённые сессии возвраща�
     await expect(host.locator('.warn-panel')).toContainText('Комната не найдена или сессия устарела');
     await expect(host.getByRole('button', { name: 'Создать комнату' })).toBeVisible();
     await expect
-      .poll(() => host.evaluate(() => localStorage.getItem('newyear.host.v1')))
+      .poll(() => host.evaluate(() => localStorage.getItem('quiz.host.v1')))
       .toBeNull();
 
     await player.goto('/play');
     await player.evaluate(() => {
       localStorage.setItem(
-        'newyear.player.v1',
+        'quiz.player.v1',
         JSON.stringify({ code: 'NOPE', token: 'stale-player-token', playerId: 'p1', name: 'Гоша' }),
       );
     });
@@ -422,7 +422,7 @@ test('устаревшие сохранённые сессии возвраща�
     );
     await expect(player.getByRole('button', { name: 'Войти в комнату' })).toBeVisible();
     await expect
-      .poll(() => player.evaluate(() => localStorage.getItem('newyear.player.v1')))
+      .poll(() => player.evaluate(() => localStorage.getItem('quiz.player.v1')))
       .toBeNull();
     await assertNoHorizontalOverflow(player);
   } finally {

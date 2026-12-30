@@ -8,10 +8,10 @@ __pycache__/
 htmlcov/
 
 node_modules/
-web/dist/
-web/test-results/
-web/playwright-report/
-web/blob-report/
-web/.vite/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.vite/
 
 .DS_Store

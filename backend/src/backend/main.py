@@ -44,17 +44,17 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _default_packs_dir() -> Path:
-    configured = os.environ.get("NEWYEAR_PACKS_DIR")
+    configured = os.environ.get("QUIZ_PACKS_DIR")
     if configured:
         return Path(configured)
     return _REPO_ROOT / "packs"
 
 
 def _default_web_dist() -> Path:
-    configured = os.environ.get("NEWYEAR_WEB_DIST")
+    configured = os.environ.get("QUIZ_FRONTEND_DIST")
     if configured:
         return Path(configured)
-    return _REPO_ROOT / "web" / "dist"
+    return _REPO_ROOT / "frontend" / "dist"
 
 
 async def _timer_loop(manager: RoomManager) -> None:
@@ -97,7 +97,7 @@ def create_app(
                 with suppress(asyncio.CancelledError):
                     await timer_task
 
-    app = FastAPI(title="Новогодний квиз", lifespan=lifespan)
+    app = FastAPI(title="Интерактивный квиз", lifespan=lifespan)
     app.state.packs_dir = resolved_packs_dir
     app.state.web_dist = resolved_web_dist
     app.state.manager = manager
@@ -225,9 +225,9 @@ def create_app(
         if not file_path.is_file():
             return HTMLResponse(
                 "<!doctype html><html lang='ru'><meta charset='utf-8'>"
-                "<title>Новогодний квиз</title>"
+                "<title>Интерактивный квиз</title>"
                 "<body><h1>Фронтенд ещё не собран</h1>"
-                "<p>Выполните <code>npm run build</code> в папке <code>web</code> "
+                "<p>Выполните <code>npm run build</code> в папке <code>frontend</code> "
                 "и перезапустите сервер.</p></body></html>",
                 status_code=503,
             )

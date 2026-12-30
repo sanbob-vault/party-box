@@ -1,5 +1,5 @@
 import { optionLetter, withPlural } from '../shared/format';
-import { Garland } from '../shared/Garland';
+import { RoundProgress } from '../shared/RoundProgress';
 import { TimerNumber } from '../shared/Timer';
 import type { QuestionView, RevealView } from '../shared/types';
 import type { HostCommand } from './commands';
@@ -41,7 +41,7 @@ function RoundHead({ round, total, remainingMs, revision, urgentAt }: RoundHeadP
         <p class="eyebrow">
           Вопрос {round} из {total}
         </p>
-        <Garland round={round} total={total} />
+        <RoundProgress round={round} total={total} />
       </div>
       <div class="timer">
         <TimerNumber remainingMs={remainingMs} syncKey={revision} urgentAt={urgentAt} />

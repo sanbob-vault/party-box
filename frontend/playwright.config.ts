@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 const port = 4173;
 const root = resolve(import.meta.dirname, '..');
-const packsDir = resolve(root, 'backend/tests/fixtures/e2e_packs');
+const packsDir = resolve(import.meta.dirname, 'e2e/fixtures/packs');
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,7 +23,7 @@ export default defineConfig({
     command: `uv run --project backend --frozen backend --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/api/health`,
     cwd: root,
-    env: { NEWYEAR_PACKS_DIR: packsDir },
+    env: { QUIZ_PACKS_DIR: packsDir },
     reuseExistingServer: false,
     timeout: 30_000,
   },

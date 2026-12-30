@@ -114,9 +114,9 @@ export function SetupScreen({ notice, onCreated }: SetupScreenProps) {
   return (
     <section class="setup">
       <div class="setup-intro">
-        <p class="eyebrow">Локальный квиз для вечеринки</p>
+        <p class="eyebrow">Локальная игра для компании</p>
         <h1 class="hero-title">
-          Новогодний <em>квиз</em>
+          Интерактивный <em>квиз</em>
         </h1>
         <p class="hero-lead">
           Один экран для всей компании, телефоны вместо пультов. Вопросы лежат в JSON-файлах в

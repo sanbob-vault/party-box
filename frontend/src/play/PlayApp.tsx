@@ -7,7 +7,7 @@ import { JoinScreen } from './JoinScreen';
 import type { PlayerSession } from './JoinScreen';
 import { FinishedScreen, LobbyScreen, QuestionScreen, RevealScreen } from './PlayScreens';
 
-const PLAYER_SESSION_KEY = 'newyear.player.v1';
+const PLAYER_SESSION_KEY = 'quiz.player.v1';
 
 function readStoredSession(): PlayerSession | null {
   try {
@@ -189,7 +189,7 @@ export function PlayApp() {
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />
-          Новогодний квиз
+          Интерактивный квиз
         </div>
         {session && !showClosed ? (
           <div class="room-pill">

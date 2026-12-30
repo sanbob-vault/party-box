@@ -26,14 +26,14 @@
   flex: 1;
 }
 
-.play-page .garland {
+.play-page .round-progress {
   gap: 7px;
   height: 16px;
 }
 
-.play-page .bulb {
+.play-page .round-dot {
   width: 10px;
-  height: 13px;
+  height: 10px;
 }
 
 /* ===== Join ===== */

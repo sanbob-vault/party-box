@@ -20,7 +20,7 @@ from backend.packs import (
 )
 
 VALID_PACK = {
-    "title": "Новогодний квиз",
+    "title": "Тестовый квиз",
     "questions": [
         {
             "prompt": "Столица России?",
@@ -40,7 +40,7 @@ def test_parse_valid_pack_and_defaults() -> None:
     pack = parse_pack(make_pack(), "demo")
 
     assert pack.id == "demo"
-    assert pack.title == "Новогодний квиз"
+    assert pack.title == "Тестовый квиз"
     assert pack.shuffle_questions is True
     assert pack.shuffle_options is True
     assert pack.question_count == 1
@@ -49,7 +49,7 @@ def test_parse_valid_pack_and_defaults() -> None:
     assert question.options == ("Москва", "Казань")
     assert question.correct_index == 0
     assert question.note == "Так написано в учебнике"
-    assert pack.summary() == {"id": "demo", "title": "Новогодний квиз", "question_count": 1}
+    assert pack.summary() == {"id": "demo", "title": "Тестовый квиз", "question_count": 1}
 
 
 def test_parse_trims_strings_and_flags() -> None:
@@ -254,7 +254,7 @@ def test_packs_api_returns_only_summaries_and_errors(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["packs"] == [{"id": "good", "title": "Новогодний квиз", "question_count": 1}]
+    assert payload["packs"] == [{"id": "good", "title": "Тестовый квиз", "question_count": 1}]
     assert [error["file"] for error in payload["errors"]] == ["bad.json"]
     text = response.text
     assert "Столица России" not in text

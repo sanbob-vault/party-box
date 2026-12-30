@@ -1,6 +1,6 @@
-# Новогодний квиз
+# Интерактивный квиз
 
-Локальный квиз для компании: компьютер показывает общий экран, телефоны работают
+Локальная игра для компании: компьютер показывает общий экран, телефоны работают
 как пульты. Интернет не нужен — только общая Wi-Fi сеть. Состояние комнат живёт
 в памяти процесса.
 
@@ -10,8 +10,8 @@
 
 ```bash
 uv sync --project backend
-npm --prefix web ci
-npm --prefix web run build
+npm --prefix frontend ci
+npm --prefix frontend run build
 uv run --project backend backend --host 0.0.0.0 --port 8000
 ```
 
@@ -19,9 +19,9 @@ uv run --project backend backend --host 0.0.0.0 --port 8000
 - **Телефоны:** откройте `http://<IP-компьютера>:8000/play` и введите код комнаты
   с экрана ведущего. Код можно подставить в адрес: `/play?code=ABCD`.
 
-Фронтенд нужно собрать в `web/dist` до запуска; после пересборки сервер
+Фронтенд нужно собрать в `frontend/dist` до запуска; после пересборки сервер
 перезапустите. Папки наборов и фронтенда можно переопределить через
-`NEWYEAR_PACKS_DIR` и `NEWYEAR_WEB_DIST`.
+`QUIZ_PACKS_DIR` и `QUIZ_FRONTEND_DIST`.
 
 ## Как играть
 
@@ -48,10 +48,10 @@ uv run --project backend backend --host 0.0.0.0 --port 8000
   "title": "Кто это сказал?",
   "questions": [
     {
-      "prompt": "«Кто опять съел оливье?»",
+      "prompt": "«Кто опять съел печенье?»",
       "options": ["Аня", "Боря", "Вика", "Гоша"],
       "answer": "Вика",
-      "note": "Вика · 31 декабря"
+      "note": "Вика · пятничный вечер"
     }
   ]
 }
@@ -76,8 +76,8 @@ uv run --project backend backend --host 0.0.0.0 --port 8000
   Откройте страницу по IP компьютера, например `http://192.168.1.10:8000/host`.
 - IP компьютера: Linux — `hostname -I`, macOS — `ipconfig getifaddr en0`, Windows —
   `ipconfig` (IPv4-адрес).
-- Страница вернула 503 — не собран фронтенд: выполните `npm run build` в `web/` и
-  перезапустите сервер.
+- Страница вернула 503 — не собран фронтенд: выполните `npm run build` в
+  `frontend/` и перезапустите сервер.
 - После перезапуска сервера комнаты пропадают: создайте новую. Телефоны со старыми
   сессиями покажут понятное сообщение и форму входа.
 
@@ -88,20 +88,20 @@ uv run --project backend ruff format --check backend
 uv run --project backend ruff check backend
 uv run --project backend pytest backend
 
-npm --prefix web run typecheck
-npm --prefix web run build
-npm --prefix web run e2e
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+npm --prefix frontend run e2e
 ```
 
 `npm run e2e` сам поднимает сервер через `uv run` на `127.0.0.1:4173` с тестовыми
-наборами. Для первого запуска установите браузер: `cd web && npx playwright install
-chromium`.
+наборами. Для первого запуска установите браузер: `cd frontend && npx playwright
+install chromium`.
 
 ## Структура
 
 - `backend/` — самостоятельный Python-проект: `pyproject.toml`, `uv.lock`, код в
   `src/backend/` (FastAPI, комнаты, WebSocket, правила квиза) и тесты в `tests/`.
-- `web/` — Preact + TypeScript + Vite: экраны ведущего (`src/host/`) и игрока
-  (`src/play/`), сборка в `web/dist`.
+- `frontend/` — Preact + TypeScript + Vite: экраны ведущего (`src/host/`) и игрока
+  (`src/play/`), E2E-тесты и фикстуры в `e2e/`, сборка в `dist/`.
 - `packs/` — JSON-наборы вопросов.
 - `docs/plan.md` — границы MVP и критерии готовности.

@@ -13,7 +13,7 @@ interface HostSession {
   token: string;
 }
 
-const HOST_SESSION_KEY = 'newyear.host.v1';
+const HOST_SESSION_KEY = 'quiz.host.v1';
 
 function readStoredSession(): HostSession | null {
   try {
@@ -265,7 +265,7 @@ export function HostApp() {
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />
-          Новогодний квиз
+          Интерактивный квиз
         </div>
         {session && !showClosed ? (
           <div class="room-pill">

@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "newyear-quiz"
+name = "interactive-quiz-backend"
 version = "0.1.0"
 description = "Локальный квиз для вечеринки: компьютер как табло, телефоны как пульты"
 readme = "README.md"
