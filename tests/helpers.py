@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import copy
 import json
+import random
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +71,7 @@ def make_manager(
     clock: FakeClock | None = None,
     codes: list[str] | None = None,
     tokens: list[str] | None = None,
+    rng_factory: Callable[[], random.Random] | None = None,
 ) -> tuple[RoomManager, FakeClock]:
     fake_clock = clock or FakeClock()
     code_iter = iter(codes) if codes is not None else None
@@ -78,6 +81,7 @@ def make_manager(
         clock=fake_clock,
         code_factory=(lambda: next(code_iter)) if code_iter is not None else None,
         token_factory=(lambda: next(token_iter)) if token_iter is not None else None,
+        rng_factory=rng_factory,
     )
     return manager, fake_clock
 
