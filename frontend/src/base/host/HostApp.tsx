@@ -278,7 +278,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />
-          Интерактивный квиз
+          Игры для компании
         </div>
         {session && !showClosed ? (
           <div class="room-pill">
