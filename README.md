@@ -104,4 +104,3 @@ install chromium`.
 - `frontend/` — Preact + TypeScript + Vite: экраны ведущего (`src/host/`) и игрока
   (`src/play/`), E2E-тесты и фикстуры в `e2e/`, сборка в `dist/`.
 - `packs/` — JSON-наборы вопросов.
-- `docs/plan.md` — границы MVP и критерии готовности.
