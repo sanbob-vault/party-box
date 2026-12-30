@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from newyear.rooms import RoomManager
+from backend.rooms import RoomManager
 
 OPTION_LETTERS = ("А", "Б", "В", "Г")
 

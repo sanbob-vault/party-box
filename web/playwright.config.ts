@@ -3,8 +3,7 @@ import { resolve } from 'node:path';
 
 const port = 4173;
 const root = resolve(import.meta.dirname, '..');
-const python = resolve(root, '.venv/bin/python');
-const packsDir = resolve(root, 'tests/fixtures/e2e_packs');
+const packsDir = resolve(root, 'backend/tests/fixtures/e2e_packs');
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +20,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `"${python}" -m newyear --host 127.0.0.1 --port ${port}`,
+    command: `uv run --project backend --frozen backend --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}/api/health`,
     cwd: root,
     env: { NEWYEAR_PACKS_DIR: packsDir },

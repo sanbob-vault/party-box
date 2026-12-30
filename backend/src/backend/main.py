@@ -18,8 +18,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
 
-from newyear.packs import load_catalog
-from newyear.rooms import Connection, RoomError, RoomManager
+from backend.packs import load_catalog
+from backend.rooms import Connection, RoomError, RoomManager
 
 logger = logging.getLogger(__name__)
 
@@ -40,18 +40,21 @@ class JoinRoomRequest(BaseModel):
     name: StrictStr
 
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
 def _default_packs_dir() -> Path:
     configured = os.environ.get("NEWYEAR_PACKS_DIR")
     if configured:
         return Path(configured)
-    return Path.cwd() / "packs"
+    return _REPO_ROOT / "packs"
 
 
 def _default_web_dist() -> Path:
     configured = os.environ.get("NEWYEAR_WEB_DIST")
     if configured:
         return Path(configured)
-    return Path(__file__).resolve().parent.parent / "web" / "dist"
+    return _REPO_ROOT / "web" / "dist"
 
 
 async def _timer_loop(manager: RoomManager) -> None:

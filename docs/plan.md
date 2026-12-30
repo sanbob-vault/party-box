@@ -108,8 +108,8 @@
 
 ## Этапы
 
-- [x] **0. Каркас репозитория.** Git, `.gitignore`, `pyproject.toml`, `ruff`,
-  `pytest`, пакет `newyear` с `/api/health`, заготовка `web/`, README-скелет и
+- [x] **0. Каркас репозитория.** Git, `.gitignore`, `backend/pyproject.toml`,
+  `ruff`, `pytest`, пакет `backend` с `/api/health`, заготовка `web/`, README-скелет и
   этот план. Проверка: health, тесты, lint, typecheck, сборка.
 - [x] **1. Наборы квиза.** Поиск JSON в `packs/`, проверка формата,
   `GET /api/packs` только со сводкой и ошибками, демо-набор «Кто это сказал?».

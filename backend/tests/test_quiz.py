@@ -5,8 +5,8 @@ import random
 
 import pytest
 
-from newyear.packs import Question, QuizPack
-from newyear.quiz import (
+from backend.packs import Question, QuizPack
+from backend.quiz import (
     GameError,
     Player,
     QuizGame,

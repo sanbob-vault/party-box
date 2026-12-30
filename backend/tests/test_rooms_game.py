@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from newyear.rooms import Connection, Player, RoomError
+from backend.rooms import Connection, Player, RoomError
 from tests.helpers import FakeConnection, make_manager, write_pack
 
 FORBIDDEN_BEFORE_REVEAL = {"correct_index", "note", "counts", "was_correct", "leaderboard"}

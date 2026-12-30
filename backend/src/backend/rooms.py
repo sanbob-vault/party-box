@@ -11,15 +11,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from newyear.packs import QuizPack, load_catalog
-from newyear.quiz import (
+from backend.packs import QuizPack, load_catalog
+from backend.quiz import (
     MIN_PLAYERS,
     GameError,
     QuizGame,
     default_rounds,
     validate_settings,
 )
-from newyear.quiz import Player as GamePlayer
+from backend.quiz import Player as GamePlayer
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 4

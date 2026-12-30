@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from newyear.rooms import RoomError, normalize_name
+from backend.rooms import RoomError, normalize_name
 from tests.helpers import FakeConnection, make_manager, write_pack
 
 

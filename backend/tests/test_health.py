@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from newyear.main import create_app
+from backend.main import create_app
 
 
 def test_health() -> None:

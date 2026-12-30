@@ -13,7 +13,10 @@ dependencies = [
     "uvicorn[standard]>=0.30,<1",
 ]
 
-[project.optional-dependencies]
+[project.scripts]
+backend = "backend.__main__:main"
+
+[dependency-groups]
 dev = [
     "httpx>=0.27,<1",
     "pytest>=8,<9",
@@ -23,7 +26,8 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["newyear*"]
+where = ["src"]
+include = ["backend*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

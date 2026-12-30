@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from newyear.main import create_app
-from newyear.packs import (
+from backend.main import create_app
+from backend.packs import (
     MAX_OPTION_LENGTH,
     MAX_OPTIONS,
     MAX_PROMPT_LENGTH,
@@ -235,7 +235,7 @@ def test_read_pack_file_requires_utf8(tmp_path: Path) -> None:
 
 
 def test_repository_demo_pack_is_valid_and_large_enough() -> None:
-    packs_dir = Path(__file__).resolve().parents[1] / "packs"
+    packs_dir = Path(__file__).resolve().parents[2] / "packs"
     catalog = load_catalog(packs_dir)
 
     assert catalog.issues == ()

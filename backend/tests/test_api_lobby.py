@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from newyear.main import create_app
+from backend.main import create_app
 from tests.helpers import write_pack
 
 

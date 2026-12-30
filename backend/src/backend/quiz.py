@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from newyear.packs import QuizPack
+from backend.packs import QuizPack
 
 MIN_PLAYERS = 2
 MIN_QUESTION_SECONDS = 10
