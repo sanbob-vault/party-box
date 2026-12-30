@@ -7,7 +7,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from backend.rooms import RoomManager
+from backend.base.game import GameRegistry
+from backend.base.rooms import RoomManager
+from backend.games.quiz.definition import QuizGameDefinition
 
 OPTION_LETTERS = ("А", "Б", "В", "Г")
 
@@ -72,12 +74,14 @@ def make_manager(
     codes: list[str] | None = None,
     tokens: list[str] | None = None,
     rng_factory: Callable[[], random.Random] | None = None,
+    games: GameRegistry | None = None,
 ) -> tuple[RoomManager, FakeClock]:
     fake_clock = clock or FakeClock()
     code_iter = iter(codes) if codes is not None else None
     token_iter = iter(tokens) if tokens is not None else None
+    registry = games or GameRegistry([QuizGameDefinition(packs_dir)])
     manager = RoomManager(
-        packs_dir,
+        registry,
         clock=fake_clock,
         code_factory=(lambda: next(code_iter)) if code_iter is not None else None,
         token_factory=(lambda: next(token_iter)) if token_iter is not None else None,

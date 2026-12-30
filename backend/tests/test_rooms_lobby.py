@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.rooms import RoomError, normalize_name
+from backend.base.rooms import RoomError, normalize_name
 from tests.helpers import FakeConnection, make_manager, write_pack
 
 
@@ -13,18 +13,20 @@ async def test_create_room_defaults_and_settings(tmp_path: Path) -> None:
     write_pack(tmp_path, count=3)
     manager, _ = make_manager(tmp_path, codes=["abcd"])
 
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
 
     assert room.code == "ABCD"
-    assert room.rounds == 3
-    assert room.question_seconds == 20
+    assert room.settings.rounds == 3
+    assert room.settings.question_seconds == 20
     assert room.phase == "lobby"
     assert room.host_token
     assert manager.get_room("abcd") is room
 
     manager_with_codes, _ = make_manager(tmp_path, codes=["efgh"])
-    room2 = manager_with_codes.create_room("test", rounds=2, question_seconds=15)
-    assert (room2.rounds, room2.question_seconds) == (2, 15)
+    room2 = manager_with_codes.create_room(
+        "quiz", {"pack_id": "test", "rounds": 2, "question_seconds": 15}
+    )
+    assert (room2.settings.rounds, room2.settings.question_seconds) == (2, 15)
 
 
 async def test_create_room_errors(tmp_path: Path) -> None:
@@ -32,19 +34,19 @@ async def test_create_room_errors(tmp_path: Path) -> None:
     manager, _ = make_manager(tmp_path)
 
     with pytest.raises(RoomError) as missing:
-        manager.create_room("nope")
+        manager.create_room("quiz", {"pack_id": "nope"})
     assert missing.value.code == "pack_not_found"
     assert missing.value.status == 404
 
     for rounds in (0, 3, True):
         with pytest.raises(RoomError) as bad_rounds:
-            manager.create_room("test", rounds=rounds)
+            manager.create_room("quiz", {"pack_id": "test", "rounds": rounds})
         assert bad_rounds.value.code == "invalid_rounds"
         assert bad_rounds.value.status == 422
 
     for seconds in (9, 61, True):
         with pytest.raises(RoomError) as bad_seconds:
-            manager.create_room("test", question_seconds=seconds)
+            manager.create_room("quiz", {"pack_id": "test", "question_seconds": seconds})
         assert bad_seconds.value.code == "invalid_seconds"
         assert bad_seconds.value.status == 422
 
@@ -53,8 +55,8 @@ async def test_create_room_skips_code_collisions(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, _ = make_manager(tmp_path, codes=["AAAA", "AAAA", "BBBB"])
 
-    first = manager.create_room("test")
-    second = manager.create_room("test")
+    first = manager.create_room("quiz", {"pack_id": "test"})
+    second = manager.create_room("quiz", {"pack_id": "test"})
 
     assert first.code == "AAAA"
     assert second.code == "BBBB"
@@ -67,7 +69,7 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
         codes=["WXYZ"],
         tokens=["host-secret", "player-1-secret", "player-2-secret"],
     )
-    room = manager.create_room("test", rounds=3, question_seconds=25)
+    room = manager.create_room("quiz", {"pack_id": "test", "rounds": 3, "question_seconds": 25})
 
     host = FakeConnection()
     host_conn = await manager.connect_host(room.code, room.host_token, host.send, host.close)
@@ -75,13 +77,19 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
     initial = host.last_state()
     assert initial["revision"] == 0
     assert initial["view"] == {
-        "phase": "lobby",
-        "code": "WXYZ",
-        "title": "Название набора",
-        "question_count": 4,
-        "settings": {"rounds": 3, "question_seconds": 25},
-        "min_players": 2,
-        "players": [],
+        "room": {
+            "phase": "lobby",
+            "code": "WXYZ",
+            "game_id": "quiz",
+            "min_players": 2,
+            "players": [],
+        },
+        "lobby": {
+            "title": "Название набора",
+            "question_count": 4,
+            "settings": {"rounds": 3, "question_seconds": 25},
+        },
+        "game": None,
     }
     assert "host-secret" not in json.dumps(initial)
 
@@ -89,7 +97,7 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
     assert anna.name == "Аня"
     assert anna.token == "player-1-secret"
     assert host.last_state()["revision"] == 1
-    assert host.last_state()["view"]["players"] == [{"id": "p1", "name": "Аня"}]
+    assert host.last_state()["view"]["room"]["players"] == [{"id": "p1", "name": "Аня"}]
 
     anna_conn_fake = FakeConnection()
     anna_conn = await manager.connect_player(
@@ -97,9 +105,9 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
     )
     anna_state = anna_conn_fake.last_state()
     assert anna_state["revision"] == 1
-    assert anna_state["view"]["you"] == {"id": "p1", "name": "Аня"}
-    assert anna_state["view"]["players"] == [{"id": "p1", "name": "Аня"}]
-    assert anna_state["view"]["min_players"] == 2
+    assert anna_state["view"]["room"]["you"] == {"id": "p1", "name": "Аня"}
+    assert anna_state["view"]["room"]["players"] == [{"id": "p1", "name": "Аня"}]
+    assert anna_state["view"]["room"]["min_players"] == 2
     serialized = json.dumps(anna_conn_fake.messages, ensure_ascii=False)
     assert "player-1-secret" not in serialized
     assert "host-secret" not in serialized
@@ -108,7 +116,7 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
     assert boris.id == "p2"
     assert host.last_state()["revision"] == 2
     assert anna_conn_fake.last_state()["revision"] == 2
-    assert anna_conn_fake.last_state()["view"]["players"] == [
+    assert anna_conn_fake.last_state()["view"]["room"]["players"] == [
         {"id": "p1", "name": "Аня"},
         {"id": "p2", "name": "Борис"},
     ]
@@ -117,7 +125,7 @@ async def test_lobby_join_broadcast_and_safe_views(tmp_path: Path) -> None:
     boris_fake = FakeConnection()
     await manager.connect_player("WXYZ", boris.token, boris_fake.send, boris_fake.close)
     assert boris_fake.last_state()["revision"] == 2
-    assert boris_fake.last_state()["view"]["you"]["name"] == "Борис"
+    assert boris_fake.last_state()["view"]["room"]["you"]["name"] == "Борис"
 
     manager.disconnect(anna_conn)
     manager.disconnect(anna_conn)
@@ -141,7 +149,7 @@ def test_normalize_name_collapses_whitespace() -> None:
 async def test_join_errors_and_duplicate_names(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, _ = make_manager(tmp_path, codes=["ABCD"])
-    manager.create_room("test")
+    manager.create_room("quiz", {"pack_id": "test"})
 
     with pytest.raises(RoomError) as missing:
         await manager.join("NOPE", "Аня")
@@ -161,7 +169,7 @@ async def test_join_errors_and_duplicate_names(tmp_path: Path) -> None:
 async def test_authentication_rejects_wrong_and_foreign_tokens(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, _ = make_manager(tmp_path, codes=["ABCD"], tokens=["host-token", "player-token"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
     _, player = await manager.join("ABCD", "Аня")
 
     for code, token in (("ABCD", "wrong"), ("NOPE", "host-token"), ("ABCD", "")):
@@ -193,7 +201,7 @@ async def test_authentication_rejects_wrong_and_foreign_tokens(tmp_path: Path) -
 async def test_reconnect_with_same_token_restores_state(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, clock = make_manager(tmp_path, codes=["ABCD"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
     _, anna = await manager.join("ABCD", "Аня")
 
     host_fake = FakeConnection()
@@ -217,7 +225,7 @@ async def test_reconnect_with_same_token_restores_state(tmp_path: Path) -> None:
     player_again = FakeConnection()
     await manager.connect_player("ABCD", anna.token, player_again.send, player_again.close)
     assert player_again.last_state()["revision"] == 1
-    assert player_again.last_state()["view"]["you"]["name"] == "Аня"
+    assert player_again.last_state()["view"]["room"]["you"]["name"] == "Аня"
 
     await manager.join("ABCD", "Борис")
     assert host_again.last_state()["revision"] == 2
@@ -229,7 +237,7 @@ async def test_reconnect_with_same_token_restores_state(tmp_path: Path) -> None:
 async def test_broken_connection_is_removed_without_breaking_others(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, _ = make_manager(tmp_path, codes=["ABCD"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
 
     good_host = FakeConnection()
     await manager.connect_host("ABCD", room.host_token, good_host.send, good_host.close)
@@ -242,7 +250,7 @@ async def test_broken_connection_is_removed_without_breaking_others(tmp_path: Pa
     assert flaky_conn not in room.connections
     assert flaky_conn.closed is True
     assert good_host.last_state()["revision"] == 1
-    assert good_host.last_state()["view"]["players"][0]["name"] == "Аня"
+    assert good_host.last_state()["view"]["room"]["players"][0]["name"] == "Аня"
 
     initial_fail = FakeConnection(fail=True)
     with pytest.raises(RoomError) as error:
@@ -254,7 +262,7 @@ async def test_broken_connection_is_removed_without_breaking_others(tmp_path: Pa
 async def test_close_room_notifies_everyone_and_removes_room(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, clock = make_manager(tmp_path, codes=["ABCD"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
     _, anna = await manager.join("ABCD", "Аня")
 
     host = FakeConnection()
@@ -262,7 +270,7 @@ async def test_close_room_notifies_everyone_and_removes_room(tmp_path: Path) -> 
     player = FakeConnection()
     player_conn = await manager.connect_player("ABCD", anna.token, player.send, player.close)
 
-    await manager.handle_host_message(host_conn, {"type": "close"}, clock.value)
+    await manager.handle_host_message(host_conn, {"type": "room.close"}, clock.value)
 
     assert host.messages[-1] == {"type": "closed"}
     assert host.closed is True
@@ -278,7 +286,7 @@ async def test_close_room_notifies_everyone_and_removes_room(tmp_path: Path) -> 
 
     # Повторные вызовы после закрытия безопасны.
     manager.disconnect(host_conn)
-    await manager.handle_host_message(host_conn, {"type": "close"}, clock.value)
+    await manager.handle_host_message(host_conn, {"type": "room.close"}, clock.value)
     await manager.handle_player_message(player_conn, {"type": "answer"}, clock.value)
     assert player.messages[-1] == {"type": "closed"}
 
@@ -286,7 +294,7 @@ async def test_close_room_notifies_everyone_and_removes_room(tmp_path: Path) -> 
 async def test_unknown_commands_return_error_only_to_sender(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, clock = make_manager(tmp_path, codes=["ABCD"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
     _, anna = await manager.join("ABCD", "Аня")
 
     host = FakeConnection()
@@ -307,7 +315,7 @@ async def test_unknown_commands_return_error_only_to_sender(tmp_path: Path) -> N
 async def test_tick_without_game_does_nothing(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, clock = make_manager(tmp_path, codes=["ABCD"])
-    manager.create_room("test")
+    manager.create_room("quiz", {"pack_id": "test"})
     host = FakeConnection()
     await manager.connect_host("ABCD", manager.get_room("ABCD").host_token, host.send, host.close)
 

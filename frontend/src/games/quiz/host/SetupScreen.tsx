@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 
-import { ApiError, createRoom, fetchPacks } from '../shared/api';
-import { withPlural } from '../shared/format';
-import type { PackIssue, PackSummary } from '../shared/types';
+import { ApiError, createRoom } from '../../../base/api';
+import { withPlural } from '../../../base/format';
+import { fetchPacks } from '../api';
+import { QUIZ_GAME_ID } from '../constants';
+import type { PackIssue, PackSummary } from '../types';
 
 interface SetupScreenProps {
   notice: string | null;
@@ -96,7 +98,8 @@ export function SetupScreen({ notice, onCreated }: SetupScreenProps) {
 
     setSubmitting(true);
     try {
-      const room = await createRoom(selectedPack.id, {
+      const room = await createRoom(QUIZ_GAME_ID, {
+        pack_id: selectedPack.id,
         rounds: roundsValue,
         question_seconds: secondsValue,
       });

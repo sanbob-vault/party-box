@@ -1,4 +1,4 @@
-"""Комнаты, лобби, подключения и игровые сессии."""
+"""Комнаты, лобби и подключения. Без правил конкретных игр."""
 
 from __future__ import annotations
 
@@ -6,20 +6,17 @@ import random
 import secrets
 import time
 import unicodedata
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Literal
 
-from backend.packs import QuizPack, load_catalog
-from backend.quiz import (
-    MIN_PLAYERS,
+from backend.base.game import (
+    GameDefinition,
     GameError,
-    QuizGame,
-    default_rounds,
-    validate_settings,
+    GameRegistry,
+    GameSession,
+    Participant,
 )
-from backend.quiz import Player as GamePlayer
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 4
@@ -28,6 +25,7 @@ MAX_NAME_LENGTH = 24
 SendFn = Callable[[dict[str, Any]], Awaitable[None]]
 CloseFn = Callable[[], Awaitable[None]]
 Role = Literal["host", "player"]
+RoomPhase = Literal["lobby", "playing", "finished"]
 
 
 class RoomError(Exception):
@@ -81,32 +79,53 @@ def normalize_name(raw: str) -> str:
     return name
 
 
+def _players_count_label(count: int) -> str:
+    if count % 10 == 1 and count % 100 != 11:
+        word = "игрок"
+    elif 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
+        word = "игрока"
+    else:
+        word = "игроков"
+    return f"{count} {word}"
+
+
 class Room:
-    """Состояние одной комнаты. В MVP игра одна — квиз."""
+    """Комната, лобби и текущая партия выбранной игры."""
 
     def __init__(
         self,
         *,
         code: str,
         host_token: str,
-        pack: QuizPack,
-        rounds: int,
-        question_seconds: int,
+        definition: GameDefinition,
+        settings: Any,
     ) -> None:
         self.code = code
         self.host_token = host_token
-        self.pack = pack
-        self.rounds = rounds
-        self.question_seconds = question_seconds
+        self.game_id = definition.id
+        self.definition = definition
+        self.settings = settings
         self.players: list[Player] = []
         self.connections: list[Connection] = []
         self.revision = 0
-        self.game: QuizGame | None = None
+        self._game: GameSession | None = None
         self._next_player_number = 1
 
     @property
-    def phase(self) -> str:
-        return "lobby" if self.game is None else self.game.phase
+    def game(self) -> GameSession | None:
+        return self._game
+
+    @property
+    def min_players(self) -> int:
+        return self.definition.min_players
+
+    @property
+    def phase(self) -> RoomPhase:
+        if self._game is None:
+            return "lobby"
+        if self._game.finished:
+            return "finished"
+        return "playing"
 
     def new_player(self, name: str, token: str) -> Player:
         player = Player(
@@ -117,46 +136,45 @@ class Room:
         self._next_player_number += 1
         return player
 
+    def start_game(
+        self,
+        participants: Sequence[Participant],
+        rng: random.Random,
+        now: float,
+    ) -> None:
+        self._game = self.definition.create_session(self.settings, participants, rng, now)
+
     def _players_payload(self) -> list[dict[str, str]]:
         return [{"id": player.id, "name": player.name} for player in self.players]
 
-    def host_view(self, now: float) -> dict[str, Any]:
-        if self.game is not None:
-            return {"code": self.code, "title": self.pack.title, **self.game.host_view(now)}
-        return {
-            "phase": "lobby",
+    def _room_payload(self, player_id: str | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             "code": self.code,
-            "title": self.pack.title,
-            "question_count": self.pack.question_count,
-            "settings": {
-                "rounds": self.rounds,
-                "question_seconds": self.question_seconds,
-            },
-            "min_players": MIN_PLAYERS,
+            "game_id": self.game_id,
+            "phase": self.phase,
+            "min_players": self.min_players,
             "players": self._players_payload(),
+        }
+        if player_id is not None:
+            player = next((item for item in self.players if item.id == player_id), None)
+            if player is None:
+                raise RoomError("unknown_player", "Игрок не найден в комнате", 404)
+            payload["you"] = {"id": player.id, "name": player.name}
+        return payload
+
+    def host_view(self, now: float) -> dict[str, Any]:
+        return {
+            "room": self._room_payload(),
+            "lobby": self.definition.lobby_view(self.settings) if self._game is None else None,
+            "game": self._game.host_view(now) if self._game is not None else None,
         }
 
     def player_view(self, player_id: str, now: float) -> dict[str, Any]:
-        player = next((item for item in self.players if item.id == player_id), None)
-        if player is None:
-            raise RoomError("unknown_player", "Игрок не найден в комнате", 404)
-        if self.game is not None:
-            return {
-                "code": self.code,
-                "title": self.pack.title,
-                **self.game.player_view(player_id, now),
-            }
+        room_payload = self._room_payload(player_id)
         return {
-            "phase": "lobby",
-            "code": self.code,
-            "title": self.pack.title,
-            "settings": {
-                "rounds": self.rounds,
-                "question_seconds": self.question_seconds,
-            },
-            "min_players": MIN_PLAYERS,
-            "players": self._players_payload(),
-            "you": {"id": player.id, "name": player.name},
+            "room": room_payload,
+            "lobby": self.definition.lobby_view(self.settings) if self._game is None else None,
+            "game": self._game.player_view(player_id, now) if self._game is not None else None,
         }
 
 
@@ -165,14 +183,14 @@ class RoomManager:
 
     def __init__(
         self,
-        packs_dir: Path | str,
+        games: GameRegistry,
         *,
         clock: Callable[[], float] = time.monotonic,
         code_factory: Callable[[], str] | None = None,
         token_factory: Callable[[], str] | None = None,
         rng_factory: Callable[[], random.Random] | None = None,
     ) -> None:
-        self.packs_dir = Path(packs_dir)
+        self.games = games
         self._clock = clock
         self._code_factory = code_factory or _random_code
         self._token_factory = token_factory or _random_token
@@ -191,32 +209,24 @@ class RoomManager:
 
     def create_room(
         self,
-        pack_id: str,
-        rounds: int | None = None,
-        question_seconds: int = 20,
+        game_id: str,
+        settings: Mapping[str, Any] | None = None,
     ) -> Room:
-        catalog = load_catalog(self.packs_dir)
-        pack = next((item for item in catalog.packs if item.id == pack_id), None)
-        if pack is None:
-            raise RoomError(
-                "pack_not_found",
-                "Набор не найден или содержит ошибки",
-                404,
-            )
+        definition = self.games.get(game_id)
+        if definition is None:
+            raise RoomError("game_not_found", "Игра не найдена", 404)
 
-        chosen_rounds = default_rounds(pack) if rounds is None else rounds
         try:
-            validate_settings(pack, chosen_rounds, question_seconds)
+            validated_settings = definition.validate_settings(settings or {})
         except GameError as error:
-            raise RoomError(error.code, error.message, 422) from error
+            raise RoomError(error.code, error.message, error.status) from error
 
         code = self._new_code()
         room = Room(
             code=code,
             host_token=self._token_factory(),
-            pack=pack,
-            rounds=chosen_rounds,
-            question_seconds=question_seconds,
+            definition=definition,
+            settings=validated_settings,
         )
         self._rooms[code] = room
         return room
@@ -385,9 +395,10 @@ class RoomManager:
                 self._remove_connection(room, connection)
 
     async def _sync_room(self, room: Room, now: float) -> bool:
-        if room.game is None or room.game.next_deadline is None:
+        game = room.game
+        if game is None or game.next_deadline is None:
             return False
-        changed = room.game.sync(now)
+        changed = game.sync(now)
         if changed and self._rooms.get(room.code) is room:
             await self._broadcast(room, now)
         return changed
@@ -395,43 +406,65 @@ class RoomManager:
     async def _start_game(self, room: Room, now: float) -> None:
         if room.game is not None:
             raise RoomError("already_started", "Игра уже началась", 409)
-        if len(room.players) < MIN_PLAYERS:
+        if len(room.players) < room.min_players:
             raise RoomError(
                 "not_enough_players",
-                "Для старта нужно минимум два игрока",
+                f"Для старта нужно минимум {_players_count_label(room.min_players)}",
                 409,
             )
-        players = [GamePlayer(id=player.id, name=player.name) for player in room.players]
-        room.game = QuizGame.start(
-            pack=room.pack,
-            rounds=room.rounds,
-            question_seconds=room.question_seconds,
-            players=players,
-            rng=self._rng_factory(),
-            now=now,
-        )
+        participants = [Participant(id=player.id, name=player.name) for player in room.players]
+        try:
+            room.start_game(participants, self._rng_factory(), now)
+        except GameError as error:
+            raise RoomError(error.code, error.message, error.status) from error
         await self._broadcast(room, now)
 
-    async def _advance(self, room: Room, now: float) -> None:
-        if room.game is None:
+    async def _host_game_command(
+        self,
+        room: Room,
+        action: str,
+        payload: Mapping[str, Any],
+        now: float,
+    ) -> None:
+        game = room.game
+        if game is None:
             raise RoomError("not_playing", "Игра ещё не началась", 409)
         if await self._sync_room(room, now):
             return
         try:
-            room.game.advance(now)
+            game.host_command(action, payload, now)
         except GameError as error:
-            raise RoomError(error.code, error.message, 409) from error
+            raise RoomError(error.code, error.message, error.status) from error
+        if self._rooms.get(room.code) is room:
+            await self._broadcast(room, now)
+
+    async def _player_game_command(
+        self,
+        room: Room,
+        player_id: str,
+        action: str,
+        payload: Mapping[str, Any],
+        now: float,
+    ) -> None:
+        game = room.game
+        if game is None:
+            raise RoomError("not_playing", "Игра ещё не началась", 409)
+        await self._sync_room(room, now)
+        try:
+            game.player_command(player_id, action, payload, now)
+        except GameError as error:
+            raise RoomError(error.code, error.message, error.status) from error
         if self._rooms.get(room.code) is room:
             await self._broadcast(room, now)
 
     async def _play_again(self, room: Room, now: float) -> None:
-        if room.game is None or room.game.phase != "finished":
+        if room.phase != "finished":
             raise RoomError(
                 "not_finished",
                 "Сыграть ещё раз можно только после окончания партии",
                 409,
             )
-        room.game = None
+        room._game = None
         await self._broadcast(room, now)
 
     async def handle_host_message(
@@ -442,15 +475,18 @@ class RoomManager:
             return
         message_type = payload.get("type")
         try:
-            if message_type == "close":
+            if message_type == "room.close":
                 await self._close_room(room)
                 return
-            if message_type == "start":
+            if message_type == "room.start":
                 await self._start_game(room, now)
-            elif message_type == "advance":
-                await self._advance(room, now)
-            elif message_type == "play_again":
+            elif message_type == "room.play_again":
                 await self._play_again(room, now)
+            elif isinstance(message_type, str) and message_type.startswith("game."):
+                action = message_type.removeprefix("game.")
+                if not action:
+                    raise RoomError("unknown_command", "Неизвестная команда", 400)
+                await self._host_game_command(room, action, payload, now)
             else:
                 raise RoomError("unknown_command", "Неизвестная команда", 400)
         except RoomError as error:
@@ -463,7 +499,12 @@ class RoomManager:
         room = self._rooms.get(connection.room_code)
         if room is None or connection.closed:
             return
-        if payload.get("type") != "answer":
+        message_type = payload.get("type")
+        if not isinstance(message_type, str) or not message_type.startswith("game."):
+            await self._send_error(connection, "Неизвестная команда")
+            return
+        action = message_type.removeprefix("game.")
+        if not action:
             await self._send_error(connection, "Неизвестная команда")
             return
         if room.game is None:
@@ -475,12 +516,9 @@ class RoomManager:
             return
         assert connection.player_id is not None
         try:
-            room.game.submit_answer(connection.player_id, payload.get("option"), now)
-        except GameError as error:
+            await self._player_game_command(room, connection.player_id, action, payload, now)
+        except RoomError as error:
             await self._send_error(connection, error.message)
-            return
-        if self._rooms.get(room.code) is room:
-            await self._broadcast(room, now)
 
     async def _close_room(self, room: Room) -> None:
         self._rooms.pop(room.code, None)

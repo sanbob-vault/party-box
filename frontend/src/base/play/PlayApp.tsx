@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
-import { normalizeRoomCodeInput } from '../shared/format';
-import { useRoomSocket } from '../shared/useRoomSocket';
+import type { GameModule } from '../gameModule';
+import { normalizeRoomCodeInput } from '../format';
+import { useRoomSocket } from '../useRoomSocket';
 import { JoinScreen } from './JoinScreen';
 import type { PlayerSession } from './JoinScreen';
-import { FinishedScreen, LobbyScreen, QuestionScreen, RevealScreen } from './PlayScreens';
+import { LobbyScreen } from './LobbyScreen';
 
-const PLAYER_SESSION_KEY = 'quiz.player.v1';
+const PLAYER_SESSION_KEY = 'party.player.v1';
+// Старый ключ читаем и удаляем, чтобы вход в комнату пережил обновление.
+const LEGACY_PLAYER_SESSION_KEY = 'quiz.player.v1';
 
 function readStoredSession(): PlayerSession | null {
   try {
-    const raw = window.localStorage.getItem(PLAYER_SESSION_KEY);
+    const raw =
+      window.localStorage.getItem(PLAYER_SESSION_KEY) ??
+      window.localStorage.getItem(LEGACY_PLAYER_SESSION_KEY);
     if (!raw) {
       return null;
     }
@@ -44,6 +49,7 @@ function readStoredSession(): PlayerSession | null {
 function saveStoredSession(session: PlayerSession): void {
   try {
     window.localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(session));
+    window.localStorage.removeItem(LEGACY_PLAYER_SESSION_KEY);
   } catch {
     // Без localStorage сессия проживёт до перезагрузки страницы.
   }
@@ -52,6 +58,7 @@ function saveStoredSession(session: PlayerSession): void {
 function clearStoredSession(): void {
   try {
     window.localStorage.removeItem(PLAYER_SESSION_KEY);
+    window.localStorage.removeItem(LEGACY_PLAYER_SESSION_KEY);
   } catch {
     // Нечего чистить.
   }
@@ -66,7 +73,7 @@ function codeFromUrl(): string {
   }
 }
 
-export function PlayApp() {
+export function PlayApp({ games }: { games: GameModule[] }) {
   const initialSession = useRef<PlayerSession | null>(readStoredSession());
   const [session, setSession] = useState<PlayerSession | null>(initialSession.current);
   const [closed, setClosed] = useState(false);
@@ -120,6 +127,7 @@ export function PlayApp() {
     setNotice('Не удалось подключиться к сохранённой комнате. Войдите заново.');
   };
 
+  const gameModule = view ? (games.find((game) => game.id === view.room.game_id) ?? null) : null;
   const showClosed = closed || status === 'closed';
   let content: ComponentChildren = null;
 
@@ -166,22 +174,34 @@ export function PlayApp() {
         </div>
       </div>
     );
-  } else if (view.phase === 'lobby') {
-    content = <LobbyScreen view={view} />;
-  } else if (view.phase === 'question') {
+  } else if (!gameModule) {
     content = (
-      <QuestionScreen
-        view={view}
+      <div class="play-center">
+        <div class="panel play-center-card">
+          <p class="eyebrow">Комната {view.room.code}</p>
+          <h1>Игра не найдена</h1>
+          <p class="muted">
+            Эта версия приложения не знает игру <span class="mono">{view.room.game_id}</span>.
+          </p>
+          <button type="button" class="btn btn-primary btn-large btn-block" onClick={handleForgetSession}>
+            Войти в другую комнату
+          </button>
+        </div>
+      </div>
+    );
+  } else if (view.room.phase === 'lobby') {
+    content = <LobbyScreen view={view} LobbyDetails={gameModule.PlayerLobby} />;
+  } else {
+    content = (
+      <gameModule.PlayerGame
+        game={view.game}
         revision={revision}
+        playerId={session.playerId}
         disabled={status !== 'open'}
         errorId={serverError?.id ?? 0}
-        send={send}
+        onGameAction={(action, payload) => send({ type: `game.${action}`, ...payload })}
       />
     );
-  } else if (view.phase === 'reveal') {
-    content = <RevealScreen view={view} revision={revision} playerId={session.playerId} />;
-  } else {
-    content = <FinishedScreen view={view} playerId={session.playerId} />;
   }
 
   return (

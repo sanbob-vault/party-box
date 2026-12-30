@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 
-import { ApiError, joinRoom } from '../shared/api';
-import { normalizeRoomCodeInput } from '../shared/format';
+import { ApiError, joinRoom } from '../api';
+import { normalizeRoomCodeInput } from '../format';
 
 export interface PlayerSession {
   code: string;

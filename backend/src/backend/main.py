@@ -16,10 +16,12 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, StrictStr
 
-from backend.packs import load_catalog
-from backend.rooms import Connection, RoomError, RoomManager
+from backend.base.game import GameRegistry
+from backend.base.rooms import Connection, RoomError, RoomManager
+from backend.games.quiz.definition import QUIZ_GAME_ID, QuizGameDefinition
+from backend.games.quiz.packs import load_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +31,8 @@ TIMER_POLL_SECONDS = 0.05
 class CreateRoomRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    pack_id: StrictStr
-    rounds: StrictInt | None = None
-    question_seconds: StrictInt = 20
+    game_id: StrictStr
+    settings: dict[str, Any]
 
 
 class JoinRoomRequest(BaseModel):
@@ -78,8 +79,9 @@ def create_app(
 ) -> FastAPI:
     resolved_packs_dir = Path(packs_dir) if packs_dir is not None else _default_packs_dir()
     resolved_web_dist = Path(web_dist) if web_dist is not None else _default_web_dist()
+    registry = GameRegistry([QuizGameDefinition(resolved_packs_dir)])
     manager = RoomManager(
-        resolved_packs_dir,
+        registry,
         clock=clock or time.monotonic,
         code_factory=code_factory,
     )
@@ -101,6 +103,7 @@ def create_app(
     app.state.packs_dir = resolved_packs_dir
     app.state.web_dist = resolved_web_dist
     app.state.manager = manager
+    app.state.games = registry
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
@@ -113,8 +116,12 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/api/packs")
-    async def packs() -> dict[str, list[dict[str, object]]]:
+    @app.get("/api/games")
+    async def games() -> dict[str, list[dict[str, object]]]:
+        return {"games": registry.summaries()}
+
+    @app.get(f"/api/games/{QUIZ_GAME_ID}/packs")
+    async def quiz_packs() -> dict[str, list[dict[str, object]]]:
         catalog = load_catalog(app.state.packs_dir)
         return {
             "packs": [pack.summary() for pack in catalog.packs],
@@ -124,11 +131,7 @@ def create_app(
     @app.post("/api/rooms", status_code=201)
     async def create_room(payload: CreateRoomRequest) -> dict[str, str]:
         try:
-            room = manager.create_room(
-                payload.pack_id,
-                rounds=payload.rounds,
-                question_seconds=payload.question_seconds,
-            )
+            room = manager.create_room(payload.game_id, payload.settings)
         except RoomError as error:
             raise HTTPException(status_code=error.status, detail=error.message) from error
         return {"code": room.code, "host_token": room.host_token}

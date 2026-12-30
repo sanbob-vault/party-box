@@ -21,10 +21,19 @@ def make_client(tmp_path: Path, codes: list[str] | None = None) -> TestClient:
     return TestClient(app)
 
 
+def test_games_endpoint_lists_registered_game(tmp_path: Path) -> None:
+    with make_client(tmp_path) as client:
+        response = client.get("/api/games")
+        assert response.status_code == 200
+        assert response.json() == {"games": [{"id": "quiz", "title": "Квиз", "min_players": 2}]}
+
+
 def test_rest_create_room_and_join(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post("/api/rooms", json={"pack_id": "test"})
+        created = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test"}}
+        )
         assert created.status_code == 201
         body = created.json()
         assert body["code"] == "ABCD"
@@ -54,28 +63,57 @@ def test_rest_create_room_and_join(tmp_path: Path) -> None:
 def test_rest_validation_errors_are_readable(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        unknown_pack = client.post("/api/rooms", json={"pack_id": "nope"})
+        unknown_pack = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "nope"}}
+        )
         assert unknown_pack.status_code == 404
         assert unknown_pack.json() == {"detail": "Набор не найден или содержит ошибки"}
 
-        bad_rounds = client.post("/api/rooms", json={"pack_id": "test", "rounds": 0})
+        bad_rounds = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test", "rounds": 0}}
+        )
         assert bad_rounds.status_code == 422
         assert "Число раундов" in bad_rounds.json()["detail"]
 
-        bad_seconds = client.post("/api/rooms", json={"pack_id": "test", "question_seconds": 9})
+        bad_seconds = client.post(
+            "/api/rooms",
+            json={"game_id": "quiz", "settings": {"pack_id": "test", "question_seconds": 9}},
+        )
         assert bad_seconds.status_code == 422
         assert "Время на вопрос" in bad_seconds.json()["detail"]
 
+        unknown_game = client.post(
+            "/api/rooms", json={"game_id": "nope", "settings": {"pack_id": "test"}}
+        )
+        assert unknown_game.status_code == 404
+        assert unknown_game.json() == {"detail": "Игра не найдена"}
+
         for payload in (
             {},
-            {"pack_id": "test", "unknown": 1},
-            {"pack_id": 42},
-            {"pack_id": "test", "rounds": "2"},
-            {"pack_id": "test", "question_seconds": True},
+            {"game_id": "quiz"},
+            {"game_id": "quiz", "settings": {"pack_id": "test"}, "unknown": 1},
+            {"game_id": 42, "settings": {"pack_id": "test"}},
+            {"game_id": "quiz", "settings": []},
+            {"game_id": "quiz", "settings": {"pack_id": 42}},
+            {"game_id": "quiz", "settings": {"pack_id": "test", "unknown": 1}},
         ):
             invalid = client.post("/api/rooms", json=payload)
             assert invalid.status_code == 422, payload
             assert invalid.json() == {"detail": "Некорректные данные запроса"}
+
+        bad_rounds_type = client.post(
+            "/api/rooms",
+            json={"game_id": "quiz", "settings": {"pack_id": "test", "rounds": "2"}},
+        )
+        assert bad_rounds_type.status_code == 422
+        assert bad_rounds_type.json() == {"detail": "Число раундов должно быть целым числом"}
+
+        bad_seconds_type = client.post(
+            "/api/rooms",
+            json={"game_id": "quiz", "settings": {"pack_id": "test", "question_seconds": True}},
+        )
+        assert bad_seconds_type.status_code == 422
+        assert bad_seconds_type.json() == {"detail": "Время на вопрос должно быть целым числом"}
 
         malformed = client.post(
             "/api/rooms",
@@ -93,7 +131,9 @@ def test_rest_validation_errors_are_readable(tmp_path: Path) -> None:
 def test_websocket_rejects_bad_tokens(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post("/api/rooms", json={"pack_id": "test"}).json()
+        created = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test"}}
+        ).json()
         joined = client.post("/api/rooms/ABCD/join", json={"name": "Аня"}).json()
 
         urls = [
@@ -120,20 +160,24 @@ def test_websocket_rejects_bad_tokens(tmp_path: Path) -> None:
 def test_websocket_lobby_flow_close_and_isolation(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post("/api/rooms", json={"pack_id": "test"}).json()
+        created = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test"}}
+        ).json()
         host_token = created["host_token"]
 
         with client.websocket_connect(f"/ws/host/ABCD?token={host_token}") as host_ws:
             hello = host_ws.receive_json()
             assert hello["type"] == "state"
             assert hello["revision"] == 0
-            assert hello["view"]["phase"] == "lobby"
+            assert hello["view"]["room"]["phase"] == "lobby"
+            assert hello["view"]["game"] is None
+            assert hello["view"]["lobby"]["title"] == "Тестовый квиз"
 
             joined = client.post("/api/rooms/ABCD/join", json={"name": "Аня"}).json()
             update = host_ws.receive_json()
             assert update["type"] == "state"
             assert update["revision"] == 1
-            assert update["view"]["players"] == [{"id": "p1", "name": "Аня"}]
+            assert update["view"]["room"]["players"] == [{"id": "p1", "name": "Аня"}]
 
             with client.websocket_connect(
                 f"/ws/play/ABCD?token={joined['player_token']}"
@@ -141,10 +185,10 @@ def test_websocket_lobby_flow_close_and_isolation(tmp_path: Path) -> None:
                 player_hello = player_ws.receive_json()
                 assert player_hello["type"] == "state"
                 assert player_hello["revision"] == 1
-                assert player_hello["view"]["you"]["name"] == "Аня"
+                assert player_hello["view"]["room"]["you"]["name"] == "Аня"
 
                 # Игрок не может закрыть комнату.
-                player_ws.send_json({"type": "close"})
+                player_ws.send_json({"type": "room.close"})
                 assert player_ws.receive_json() == {
                     "type": "error",
                     "message": "Неизвестная команда",
@@ -158,7 +202,7 @@ def test_websocket_lobby_flow_close_and_isolation(tmp_path: Path) -> None:
                 }
 
                 # Закрытие комнаты ведущим уведомляет всех.
-                host_ws.send_json({"type": "close"})
+                host_ws.send_json({"type": "room.close"})
                 assert host_ws.receive_json() == {"type": "closed"}
                 assert player_ws.receive_json() == {"type": "closed"}
 
@@ -170,7 +214,9 @@ def test_websocket_lobby_flow_close_and_isolation(tmp_path: Path) -> None:
 def test_websocket_invalid_frames_return_errors(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post("/api/rooms", json={"pack_id": "test"}).json()
+        created = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test"}}
+        ).json()
         with client.websocket_connect(f"/ws/host/ABCD?token={created['host_token']}") as ws:
             assert ws.receive_json()["type"] == "state"
 
@@ -189,14 +235,16 @@ def test_websocket_invalid_frames_return_errors(tmp_path: Path) -> None:
                 "message": "Ожидается JSON-сообщение",
             }
 
-            ws.send_json({"type": "close"})
+            ws.send_json({"type": "room.close"})
             assert ws.receive_json() == {"type": "closed"}
 
 
 def test_host_reconnect_receives_current_state(tmp_path: Path) -> None:
     write_pack(tmp_path)
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post("/api/rooms", json={"pack_id": "test"}).json()
+        created = client.post(
+            "/api/rooms", json={"game_id": "quiz", "settings": {"pack_id": "test"}}
+        ).json()
         client.post("/api/rooms/ABCD/join", json={"name": "Аня"})
         token = created["host_token"]
 
@@ -207,7 +255,7 @@ def test_host_reconnect_receives_current_state(tmp_path: Path) -> None:
             again = second.receive_json()
             assert again["type"] == "state"
             assert again["revision"] == 1
-            assert [p["name"] for p in again["view"]["players"]] == ["Аня"]
+            assert [p["name"] for p in again["view"]["room"]["players"]] == ["Аня"]
 
 
 def test_pages_and_missing_frontend_message(tmp_path: Path) -> None:

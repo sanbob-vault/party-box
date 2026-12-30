@@ -1,8 +1,7 @@
 import type {
   CreateRoomResponse,
+  GamesResponse,
   JoinRoomResponse,
-  PacksResponse,
-  RoomSettings,
 } from './types';
 
 export class ApiError extends Error {
@@ -15,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -41,19 +40,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-export function fetchPacks(): Promise<PacksResponse> {
-  return request<PacksResponse>('/api/packs');
+export function fetchGames(): Promise<GamesResponse> {
+  return request<GamesResponse>('/api/games');
 }
 
-export function createRoom(packId: string, settings: RoomSettings): Promise<CreateRoomResponse> {
+export function createRoom(
+  gameId: string,
+  settings: Record<string, unknown>,
+): Promise<CreateRoomResponse> {
   return request<CreateRoomResponse>('/api/rooms', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      pack_id: packId,
-      rounds: settings.rounds,
-      question_seconds: settings.question_seconds,
-    }),
+    body: JSON.stringify({ game_id: gameId, settings }),
   });
 }
 

@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
-import { useRoomSocket } from '../shared/useRoomSocket';
-import type { HostCommand } from './commands';
-import { FinishedScreen } from './FinishedScreen';
-import { QuestionScreen, RevealScreen } from './GameScreens';
+import type { GameModule } from '../gameModule';
+import { useRoomSocket } from '../useRoomSocket';
 import { LobbyScreen } from './LobbyScreen';
-import { SetupScreen } from './SetupScreen';
 
 interface HostSession {
   code: string;
   token: string;
 }
 
-const HOST_SESSION_KEY = 'quiz.host.v1';
+const HOST_SESSION_KEY = 'party.host.v1';
+// Старый ключ читаем и удаляем, чтобы открытые комнаты пережили обновление.
+const LEGACY_HOST_SESSION_KEY = 'quiz.host.v1';
 
 function readStoredSession(): HostSession | null {
   try {
-    const raw = window.localStorage.getItem(HOST_SESSION_KEY);
+    const raw =
+      window.localStorage.getItem(HOST_SESSION_KEY) ??
+      window.localStorage.getItem(LEGACY_HOST_SESSION_KEY);
     if (!raw) {
       return null;
     }
@@ -42,6 +43,7 @@ function readStoredSession(): HostSession | null {
 function saveStoredSession(session: HostSession): void {
   try {
     window.localStorage.setItem(HOST_SESSION_KEY, JSON.stringify(session));
+    window.localStorage.removeItem(LEGACY_HOST_SESSION_KEY);
   } catch {
     // Без localStorage сессия проживёт до перезагрузки страницы.
   }
@@ -50,18 +52,19 @@ function saveStoredSession(session: HostSession): void {
 function clearStoredSession(): void {
   try {
     window.localStorage.removeItem(HOST_SESSION_KEY);
+    window.localStorage.removeItem(LEGACY_HOST_SESSION_KEY);
   } catch {
     // Нечего чистить.
   }
 }
 
-export function HostApp() {
+export function HostApp({ games }: { games: GameModule[] }) {
   const initialSession = useRef<HostSession | null>(readStoredSession());
   const [session, setSession] = useState<HostSession | null>(initialSession.current);
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pending, setPending] = useState<HostCommand | null>(null);
-  const pendingRef = useRef<HostCommand | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const pendingRef = useRef<string | null>(null);
   const prevRevision = useRef(0);
 
   const socket = useRoomSocket('host', session?.code ?? null, session?.token ?? null);
@@ -131,13 +134,13 @@ export function HostApp() {
     setSession(next);
   };
 
-  const handleCommand = (command: HostCommand) => {
+  const handleCommand = (type: string) => {
     if (!session || pendingRef.current !== null || status !== 'open') {
       return;
     }
-    pendingRef.current = command;
-    setPending(command);
-    if (!send({ type: command })) {
+    pendingRef.current = type;
+    setPending(type);
+    if (!send({ type })) {
       clearPending();
     }
   };
@@ -147,7 +150,7 @@ export function HostApp() {
       return;
     }
     if (window.confirm('Закрыть комнату? Все игроки увидят, что игра завершена.')) {
-      handleCommand('close');
+      handleCommand('room.close');
     }
   };
 
@@ -164,6 +167,8 @@ export function HostApp() {
     setNotice('Не удалось подключиться к сохранённой комнате. Создайте новую.');
   };
 
+  const setupModule = games[0] ?? null;
+  const gameModule = view ? (games.find((game) => game.id === view.room.game_id) ?? null) : null;
   const disabled = status !== 'open' || pending !== null;
   const showClosed = closed || status === 'closed';
 
@@ -185,13 +190,20 @@ export function HostApp() {
       </div>
     );
   } else if (!session || status === 'auth_error') {
-    content = (
-      <SetupScreen
+    content = setupModule ? (
+      <setupModule.Setup
         notice={
           notice ?? (status === 'auth_error' ? authMessage || 'Сессия устарела.' : null)
         }
         onCreated={handleCreated}
       />
+    ) : (
+      <div class="center-screen">
+        <div class="panel center-card">
+          <h1>Нет доступных игр</h1>
+          <p class="muted">В приложении не зарегистрировано ни одной игры.</p>
+        </div>
+      </div>
     );
   } else if (!view) {
     content = (
@@ -216,46 +228,47 @@ export function HostApp() {
         </div>
       </div>
     );
-  } else if (view.phase === 'lobby') {
+  } else if (!gameModule) {
+    content = (
+      <div class="center-screen">
+        <div class="panel center-card">
+          <p class="eyebrow">Комната {view.room.code}</p>
+          <h1>Игра не найдена</h1>
+          <p class="muted">
+            Эта версия приложения не знает игру <span class="mono">{view.room.game_id}</span>.
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary btn-large"
+            onClick={handleForgetSession}
+          >
+            Начать с новой комнаты
+          </button>
+        </div>
+      </div>
+    );
+  } else if (view.room.phase === 'lobby') {
     content = (
       <LobbyScreen
         view={view}
+        LobbyDetails={gameModule.HostLobby}
         disabled={disabled}
         pending={pending}
         onCommand={handleCommand}
-        onClose={handleClose}
-      />
-    );
-  } else if (view.phase === 'question') {
-    content = (
-      <QuestionScreen
-        view={view}
-        revision={revision}
-        disabled={disabled}
-        pending={pending}
-        onAdvance={() => handleCommand('advance')}
-        onClose={handleClose}
-      />
-    );
-  } else if (view.phase === 'reveal') {
-    content = (
-      <RevealScreen
-        view={view}
-        revision={revision}
-        disabled={disabled}
-        pending={pending}
-        onAdvance={() => handleCommand('advance')}
         onClose={handleClose}
       />
     );
   } else {
     content = (
-      <FinishedScreen
-        view={view}
+      <gameModule.HostGame
+        game={view.game}
+        revision={revision}
         disabled={disabled}
         pending={pending}
-        onCommand={handleCommand}
-        onClose={handleClose}
+        onGameAction={(action) => handleCommand(`game.${action}`)}
+        onRoomAction={(action) =>
+          action === 'close' ? handleClose() : handleCommand('room.play_again')
+        }
       />
     );
   }

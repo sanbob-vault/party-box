@@ -1,12 +1,11 @@
-import { withPlural } from '../shared/format';
-import type { FinishedView } from '../shared/types';
-import type { HostCommand } from './commands';
+import { withPlural } from '../../../base/format';
+import type { FinishedView } from '../types';
 
 interface FinishedScreenProps {
   view: FinishedView;
   disabled: boolean;
-  pending: HostCommand | null;
-  onCommand: (command: HostCommand) => void;
+  pending: string | null;
+  onPlayAgain: () => void;
   onClose: () => void;
 }
 
@@ -14,7 +13,7 @@ export function FinishedScreen({
   view,
   disabled,
   pending,
-  onCommand,
+  onPlayAgain,
   onClose,
 }: FinishedScreenProps) {
   const board = view.leaderboard;
@@ -58,11 +57,11 @@ export function FinishedScreen({
           <button
             type="button"
             class="btn btn-primary btn-large"
-            onClick={() => onCommand('play_again')}
+            onClick={onPlayAgain}
             disabled={disabled}
-            aria-busy={pending === 'play_again'}
+            aria-busy={pending === 'room.play_again'}
           >
-            {pending === 'play_again' ? (
+            {pending === 'room.play_again' ? (
               <>
                 <span class="spinner" aria-hidden="true" />
                 Готовим лобби…

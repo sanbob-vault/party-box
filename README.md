@@ -100,7 +100,14 @@ install chromium`.
 ## Структура
 
 - `backend/` — самостоятельный Python-проект: `pyproject.toml`, `uv.lock`, код в
-  `src/backend/` (FastAPI, комнаты, WebSocket, правила квиза) и тесты в `tests/`.
-- `frontend/` — Preact + TypeScript + Vite: экраны ведущего (`src/host/`) и игрока
-  (`src/play/`), E2E-тесты и фикстуры в `e2e/`, сборка в `dist/`.
+  `src/backend/` и тесты в `tests/`.
+  - `base/` — комнаты, лобби, подключения, WebSocket-протокол и контракт игры;
+  - `games/quiz/` — правила квиза, наборы вопросов, настройки и представления партии;
+  - `main.py` — сборка FastAPI-приложения и реестра встроенных игр.
+- `frontend/` — Preact + TypeScript + Vite, E2E-тесты и фикстуры в `e2e/`, сборка в
+  `dist/`.
+  - `src/base/` — сессия, WebSocket, вход и создание комнаты, лобби, оболочки
+    ведущего и игрока;
+  - `src/games/quiz/` — форма настройки, экраны и типы квиза;
+  - `src/games/index.ts` — реестр встроенных игр.
 - `packs/` — JSON-наборы вопросов.

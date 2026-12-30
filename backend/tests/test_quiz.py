@@ -5,15 +5,15 @@ import random
 
 import pytest
 
-from backend.packs import Question, QuizPack
-from backend.quiz import (
-    GameError,
-    Player,
+from backend.base.game import GameError
+from backend.base.game import Participant as Player
+from backend.games.quiz.game import (
     QuizGame,
     build_rounds,
     default_rounds,
     validate_settings,
 )
+from backend.games.quiz.packs import Question, QuizPack
 
 PLAYERS = (Player("p1", "Аня"), Player("p2", "Боря"), Player("p3", "Вика"))
 

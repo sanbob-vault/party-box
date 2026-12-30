@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from backend.packs import QuizPack
+from backend.base.game import GameError, Participant
+from backend.games.quiz.packs import QuizPack
 
 MIN_PLAYERS = 2
 MIN_QUESTION_SECONDS = 10
@@ -22,21 +23,6 @@ DEFAULT_QUESTION_SECONDS = 20
 DEFAULT_ROUNDS = 8
 
 Phase = Literal["question", "reveal", "finished"]
-
-
-class GameError(ValueError):
-    """Действие невозможно по правилам партии."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-@dataclass(frozen=True)
-class Player:
-    id: str
-    name: str
 
 
 @dataclass(frozen=True)
@@ -64,18 +50,20 @@ def default_rounds(pack: QuizPack) -> int:
 def validate_settings(pack: QuizPack, rounds: int, question_seconds: int) -> None:
     """Проверить настройки будущей партии."""
     if isinstance(rounds, bool) or not isinstance(rounds, int):
-        raise GameError("invalid_rounds", "Число раундов должно быть целым числом")
+        raise GameError("invalid_rounds", "Число раундов должно быть целым числом", 422)
     if not 1 <= rounds <= pack.question_count:
         raise GameError(
             "invalid_rounds",
             f"Число раундов — от 1 до {pack.question_count}",
+            422,
         )
     if isinstance(question_seconds, bool) or not isinstance(question_seconds, int):
-        raise GameError("invalid_seconds", "Время на вопрос должно быть целым числом")
+        raise GameError("invalid_seconds", "Время на вопрос должно быть целым числом", 422)
     if not MIN_QUESTION_SECONDS <= question_seconds <= MAX_QUESTION_SECONDS:
         raise GameError(
             "invalid_seconds",
             f"Время на вопрос — от {MIN_QUESTION_SECONDS} до {MAX_QUESTION_SECONDS} секунд",
+            422,
         )
 
 
@@ -111,8 +99,9 @@ class QuizGame:
     def __init__(
         self,
         *,
+        title: str,
         rounds: tuple[Round, ...],
-        players: tuple[Player, ...],
+        players: tuple[Participant, ...],
         question_seconds: int,
         phase: Phase,
         current_index: int,
@@ -120,6 +109,7 @@ class QuizGame:
         scores: dict[str, int],
         answers: dict[str, int],
     ) -> None:
+        self.title = title
         self.rounds = rounds
         self.players = players
         self.question_seconds = question_seconds
@@ -135,7 +125,7 @@ class QuizGame:
         pack: QuizPack,
         rounds: int,
         question_seconds: int,
-        players: Sequence[Player],
+        players: Sequence[Participant],
         rng: random.Random,
         now: float,
     ) -> QuizGame:
@@ -148,6 +138,7 @@ class QuizGame:
 
         prepared_rounds = build_rounds(pack, rounds, rng)
         return cls(
+            title=pack.title,
             rounds=prepared_rounds,
             players=players_tuple,
             question_seconds=question_seconds,
@@ -169,6 +160,26 @@ class QuizGame:
     @property
     def next_deadline(self) -> float | None:
         return self.deadline
+
+    @property
+    def finished(self) -> bool:
+        return self.phase == "finished"
+
+    def host_command(self, action: str, payload: Mapping[str, Any], now: float) -> None:
+        if action != "advance":
+            raise GameError("unknown_command", "Неизвестная команда", 400)
+        self.advance(now)
+
+    def player_command(
+        self,
+        player_id: str,
+        action: str,
+        payload: Mapping[str, Any],
+        now: float,
+    ) -> None:
+        if action != "answer":
+            raise GameError("unknown_command", "Неизвестная команда", 400)
+        self.submit_answer(player_id, payload.get("option"), now)  # type: ignore[arg-type]
 
     def remaining_ms(self, now: float) -> int:
         if self.deadline is None:
@@ -274,10 +285,15 @@ class QuizGame:
     def host_view(self, now: float) -> dict[str, Any]:
         """Снимок состояния для ведущего. Не содержит ответов до вскрытия."""
         if self.phase == "finished":
-            return {"phase": "finished", "leaderboard": self._leaderboard_payload()}
+            return {
+                "title": self.title,
+                "phase": "finished",
+                "leaderboard": self._leaderboard_payload(),
+            }
 
         current = self.current_round
         base: dict[str, Any] = {
+            "title": self.title,
             "phase": self.phase,
             "round": self.current_index + 1,
             "rounds_total": len(self.rounds),
@@ -304,6 +320,7 @@ class QuizGame:
 
         if self.phase == "finished":
             return {
+                "title": self.title,
                 "phase": "finished",
                 "leaderboard": self._leaderboard_payload(),
                 "your_score": self._scores[player_id],
@@ -312,6 +329,7 @@ class QuizGame:
         current = self.current_round
         your_answer = self.answers.get(player_id)
         base: dict[str, Any] = {
+            "title": self.title,
             "phase": self.phase,
             "round": self.current_index + 1,
             "rounds_total": len(self.rounds),

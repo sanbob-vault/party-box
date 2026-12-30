@@ -1,13 +1,12 @@
-import { optionLetter, withPlural } from '../shared/format';
-import { RoundProgress } from '../shared/RoundProgress';
-import { TimerNumber } from '../shared/Timer';
-import type { QuestionView, RevealView } from '../shared/types';
-import type { HostCommand } from './commands';
+import { optionLetter, withPlural } from '../../../base/format';
+import { RoundProgress } from '../components/RoundProgress';
+import { TimerNumber } from '../components/Timer';
+import type { QuestionView, RevealView } from '../types';
 
 interface ScreenBaseProps {
   revision: number;
   disabled: boolean;
-  pending: HostCommand | null;
+  pending: string | null;
   onAdvance: () => void;
   onClose: () => void;
 }
@@ -111,9 +110,9 @@ export function QuestionScreen({
           class="btn btn-primary btn-large"
           onClick={onAdvance}
           disabled={disabled}
-          aria-busy={pending === 'advance'}
+          aria-busy={pending === 'game.advance'}
         >
-          {pending === 'advance' ? (
+          {pending === 'game.advance' ? (
             <>
               <span class="spinner" aria-hidden="true" />
               Переходим…
@@ -215,9 +214,9 @@ export function RevealScreen({
           class="btn btn-primary btn-large"
           onClick={onAdvance}
           disabled={disabled}
-          aria-busy={pending === 'advance'}
+          aria-busy={pending === 'game.advance'}
         >
-          {pending === 'advance' ? (
+          {pending === 'game.advance' ? (
             <>
               <span class="spinner" aria-hidden="true" />
               Переходим…

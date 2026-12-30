@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from backend.rooms import Connection, Player, RoomError
+from backend.base.rooms import Connection, Player, RoomError
 from tests.helpers import FakeConnection, make_manager, write_pack
 
 FORBIDDEN_BEFORE_REVEAL = {"correct_index", "note", "counts", "was_correct", "leaderboard"}
@@ -34,7 +34,9 @@ async def setup_room(
         codes=["ABCD"],
         rng_factory=lambda: random.Random(7),
     )
-    room = manager.create_room("test", rounds=rounds, question_seconds=seconds)
+    room = manager.create_room(
+        "quiz", {"pack_id": "test", "rounds": rounds, "question_seconds": seconds}
+    )
 
     joined: list[Player] = []
     for name in players:
@@ -51,7 +53,7 @@ async def setup_room(
         player_entries.append(SimpleNamespace(player=player, fake=fake, conn=conn))
 
     if start:
-        await manager.handle_host_message(host_conn, {"type": "start"}, clock.value)
+        await manager.handle_host_message(host_conn, {"type": "room.start"}, clock.value)
 
     return SimpleNamespace(
         manager=manager,
@@ -65,6 +67,15 @@ async def setup_room(
 
 
 def view(message: dict[str, Any]) -> dict[str, Any]:
+    """Снимок партии из состояния комнаты."""
+    assert message["type"] == "state"
+    payload = message["view"]["game"]
+    assert payload is not None
+    return payload
+
+
+def lobby_view(message: dict[str, Any]) -> dict[str, Any]:
+    """Состояние лобби: комната и данные игры для лобби."""
     assert message["type"] == "state"
     return message["view"]
 
@@ -77,18 +88,18 @@ async def test_start_requires_two_players_and_valid_phase(tmp_path: Path) -> Non
     await ctx.manager.handle_host_message(ctx.host_conn, {"type": "enable"}, 100.0)
     assert host.errors() == ["Неизвестная команда"]
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "start"}, 100.0)
-    assert host.errors()[-1] == "Для старта нужно минимум два игрока"
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.start"}, 100.0)
+    assert host.errors()[-1] == "Для старта нужно минимум 2 игрока"
     assert ctx.room.game is None
     assert ctx.room.revision == 1
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 100.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 100.0)
     assert host.errors()[-1] == "Игра ещё не началась"
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "play_again"}, 100.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.play_again"}, 100.0)
     assert host.errors()[-1] == "Сыграть ещё раз можно только после окончания партии"
 
     await ctx.manager.handle_player_message(
-        ctx.players[0].conn, {"type": "answer", "option": 0}, 100.0
+        ctx.players[0].conn, {"type": "game.answer", "option": 0}, 100.0
     )
     assert ctx.players[0].fake.errors()[-1] == "Игра ещё не началась"
     assert ctx.room.revision == 1
@@ -102,23 +113,22 @@ async def test_start_requires_two_players_and_valid_phase(tmp_path: Path) -> Non
     ctx.players.append(SimpleNamespace(player=ctx.room.players[1], fake=second, conn=second_conn))
     ctx.all_fakes.append(second)
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "start"}, ctx.clock.value)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.start"}, ctx.clock.value)
     assert ctx.room.game is not None
-    assert ctx.room.phase == "question"
+    assert ctx.room.game.phase == "question"
     assert view(host.messages[-1])["phase"] == "question"
     assert view(host.messages[-1])["players_count"] == 2
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "start"}, ctx.clock.value)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.start"}, ctx.clock.value)
     assert host.errors()[-1] == "Игра уже началась"
 
 
 async def test_start_sends_question_views_without_secrets(tmp_path: Path) -> None:
     ctx = await setup_room(tmp_path, rounds=2, seconds=10)
-    assert ctx.room.phase == "question"
+    assert ctx.room.game.phase == "question"
 
     host_view = view(ctx.host_fake.last_state())
     assert host_view == {
-        "code": "ABCD",
         "title": "Тестовый квиз",
         "phase": "question",
         "round": 1,
@@ -154,7 +164,7 @@ async def test_answers_lock_early_reveal_and_scores(tmp_path: Path) -> None:
     revision_before = ctx.room.revision
 
     await ctx.manager.handle_player_message(
-        p1.conn, {"type": "answer", "option": 0, "player_id": "p2"}, ctx.clock.value
+        p1.conn, {"type": "game.answer", "option": 0, "player_id": "p2"}, ctx.clock.value
     )
     assert host.last_state()["revision"] == revision_before + 1
     assert view(host.last_state())["answered_count"] == 1
@@ -168,16 +178,16 @@ async def test_answers_lock_early_reveal_and_scores(tmp_path: Path) -> None:
     revision = ctx.room.revision
     p1_states = len(p1.fake.states())
     await ctx.manager.handle_player_message(
-        p1.conn, {"type": "answer", "option": 1}, ctx.clock.value
+        p1.conn, {"type": "game.answer", "option": 1}, ctx.clock.value
     )
     await ctx.manager.handle_player_message(
-        p2.conn, {"type": "answer", "option": 99}, ctx.clock.value
+        p2.conn, {"type": "game.answer", "option": 99}, ctx.clock.value
     )
     await ctx.manager.handle_player_message(
-        p2.conn, {"type": "answer", "option": True}, ctx.clock.value
+        p2.conn, {"type": "game.answer", "option": True}, ctx.clock.value
     )
-    await ctx.manager.handle_player_message(p2.conn, {"type": "answer"}, ctx.clock.value)
-    await ctx.manager.handle_player_message(p2.conn, {"type": "dance"}, ctx.clock.value)
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.answer"}, ctx.clock.value)
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.dance"}, ctx.clock.value)
 
     assert p1.fake.errors() == ["Ответ уже принят"]
     assert p2.fake.errors() == [
@@ -191,10 +201,10 @@ async def test_answers_lock_early_reveal_and_scores(tmp_path: Path) -> None:
 
     # Второй игрок отвечает — все ответили, сразу вскрытие.
     await ctx.manager.handle_player_message(
-        p2.conn, {"type": "answer", "option": 1}, ctx.clock.value
+        p2.conn, {"type": "game.answer", "option": 1}, ctx.clock.value
     )
 
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     host_reveal = view(host.last_state())
     assert host_reveal["phase"] == "reveal"
     assert host_reveal["correct_index"] == 0
@@ -228,16 +238,16 @@ async def test_timers_advance_question_reveal_and_finish(tmp_path: Path) -> None
     assert ctx.clock.value == 100.0
     clear_messages(*ctx.all_fakes)
 
-    await ctx.manager.handle_player_message(p1.conn, {"type": "answer", "option": 0}, 101.0)
-    assert ctx.room.phase == "question"
+    await ctx.manager.handle_player_message(p1.conn, {"type": "game.answer", "option": 0}, 101.0)
+    assert ctx.room.game.phase == "question"
     messages_after_answer = len(host.messages)
 
     await ctx.manager.tick(109.999)
-    assert ctx.room.phase == "question"
+    assert ctx.room.game.phase == "question"
     assert len(host.messages) == messages_after_answer
 
     await ctx.manager.tick(110.0)
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     host_reveal = view(host.last_state())
     assert host_reveal["correct_index"] == 0
     assert host_reveal["counts"] == [1, 0, 0, 0]
@@ -248,22 +258,21 @@ async def test_timers_advance_question_reveal_and_finish(tmp_path: Path) -> None
     assert ctx.room.game.next_deadline == 115.0
 
     await ctx.manager.tick(114.999)
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     await ctx.manager.tick(115.0)
-    assert ctx.room.phase == "question"
+    assert ctx.room.game.phase == "question"
     assert view(host.last_state())["round"] == 2
     assert view(host.last_state())["prompt"] == "Вопрос 2"
     assert view(host.last_state())["remaining_ms"] == 10_000
 
     await ctx.manager.tick(124.999)
-    assert ctx.room.phase == "question"
+    assert ctx.room.game.phase == "question"
     await ctx.manager.tick(125.0)
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     assert view(host.last_state())["counts"] == [0, 0, 0, 0]
     await ctx.manager.tick(130.0)
     assert ctx.room.phase == "finished"
     assert view(host.last_state()) == {
-        "code": "ABCD",
         "title": "Тестовый квиз",
         "phase": "finished",
         "leaderboard": [
@@ -280,12 +289,12 @@ async def test_answer_after_deadline_is_rejected_even_before_timer_tick(tmp_path
     ctx = await setup_room(tmp_path, rounds=2, seconds=10)
     p1, p2 = ctx.players
     host = ctx.host_fake
-    await ctx.manager.handle_player_message(p1.conn, {"type": "answer", "option": 0}, 102.0)
+    await ctx.manager.handle_player_message(p1.conn, {"type": "game.answer", "option": 0}, 102.0)
     clear_messages(*ctx.all_fakes)
 
-    await ctx.manager.handle_player_message(p2.conn, {"type": "answer", "option": 0}, 110.0)
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.answer", "option": 0}, 110.0)
 
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     assert p2.fake.messages[0]["type"] == "state"
     assert view(p2.fake.messages[0])["phase"] == "reveal"
     assert p2.fake.errors() == ["Сейчас нельзя отвечать"]
@@ -302,25 +311,25 @@ async def test_host_advance_flow_and_play_again(tmp_path: Path) -> None:
     host = ctx.host_fake
     clear_messages(*ctx.all_fakes)
 
-    await ctx.manager.handle_player_message(p1.conn, {"type": "answer", "option": 0}, 101.0)
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 102.0)
-    assert ctx.room.phase == "reveal"
+    await ctx.manager.handle_player_message(p1.conn, {"type": "game.answer", "option": 0}, 101.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 102.0)
+    assert ctx.room.game.phase == "reveal"
     assert view(host.last_state())["counts"] == [1, 0, 0, 0]
     assert view(p1.fake.last_state())["your_score"] == 1
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 103.0)
-    assert ctx.room.phase == "question"
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 103.0)
+    assert ctx.room.game.phase == "question"
     assert view(host.last_state())["round"] == 2
     assert view(host.last_state())["remaining_ms"] == 10_000
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 104.0)
-    assert ctx.room.phase == "reveal"
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 105.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 104.0)
+    assert ctx.room.game.phase == "reveal"
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 105.0)
     assert ctx.room.phase == "finished"
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 106.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 106.0)
     assert host.errors()[-1] == "Игра уже завершена"
-    await ctx.manager.handle_player_message(p2.conn, {"type": "answer", "option": 0}, 106.0)
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.answer", "option": 0}, 106.0)
     assert p2.fake.errors()[-1] == "Игра уже завершена"
 
     with pytest.raises(RoomError) as join_error:
@@ -328,22 +337,24 @@ async def test_host_advance_flow_and_play_again(tmp_path: Path) -> None:
     assert join_error.value.code == "game_in_progress"
     assert join_error.value.status == 409
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "play_again"}, 107.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.play_again"}, 107.0)
     assert ctx.room.game is None
     assert ctx.room.phase == "lobby"
-    lobby = view(host.last_state())
-    assert lobby["phase"] == "lobby"
-    assert [player["name"] for player in lobby["players"]] == ["Аня", "Борис"]
-    assert view(p1.fake.last_state())["phase"] == "lobby"
-    assert "your_score" not in view(p1.fake.last_state())
+    lobby = lobby_view(host.last_state())
+    assert lobby["room"]["phase"] == "lobby"
+    assert lobby["game"] is None
+    assert [player["name"] for player in lobby["room"]["players"]] == ["Аня", "Борис"]
+    player_lobby = lobby_view(p1.fake.last_state())
+    assert player_lobby["room"]["phase"] == "lobby"
+    assert "your_score" not in json.dumps(player_lobby, ensure_ascii=False)
 
     _, vika = await ctx.manager.join("ABCD", "Вика")
     assert ctx.room.phase == "lobby"
     assert len(ctx.room.players) == 3
     assert vika.id == "p3"
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "start"}, 108.0)
-    assert ctx.room.phase == "question"
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "room.start"}, 108.0)
+    assert ctx.room.game.phase == "question"
     assert view(host.last_state())["players_count"] == 3
     assert ctx.room.game is not None
     assert [entry.score for entry in ctx.room.game.leaderboard()] == [0, 0, 0]
@@ -353,9 +364,9 @@ async def test_host_advance_at_deadline_does_not_skip_two_phases(tmp_path: Path)
     ctx = await setup_room(tmp_path, rounds=2, seconds=10)
     clear_messages(*ctx.all_fakes)
 
-    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "advance"}, 110.0)
+    await ctx.manager.handle_host_message(ctx.host_conn, {"type": "game.advance"}, 110.0)
 
-    assert ctx.room.phase == "reveal"
+    assert ctx.room.game.phase == "reveal"
     assert ctx.room.game is not None
     assert ctx.room.game.current_index == 0
     assert ctx.room.game.next_deadline == 115.0
@@ -367,7 +378,7 @@ async def test_reconnect_mid_game_restores_answer_and_view(tmp_path: Path) -> No
     p1, p2 = ctx.players
     host = ctx.host_fake
     ctx.clock.value = 102.0
-    await ctx.manager.handle_player_message(p1.conn, {"type": "answer", "option": 0}, 102.0)
+    await ctx.manager.handle_player_message(p1.conn, {"type": "game.answer", "option": 0}, 102.0)
     ctx.manager.disconnect(p1.conn)
 
     new_p1 = FakeConnection()
@@ -387,8 +398,8 @@ async def test_reconnect_mid_game_restores_answer_and_view(tmp_path: Path) -> No
     assert FORBIDDEN_BEFORE_REVEAL.isdisjoint(host_restored)
 
     ctx.clock.value = 103.0
-    await ctx.manager.handle_player_message(p2.conn, {"type": "answer", "option": 1}, 103.0)
-    assert ctx.room.phase == "reveal"
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.answer", "option": 1}, 103.0)
+    assert ctx.room.game.phase == "reveal"
     assert view(new_p1.last_state())["was_correct"] is True
     assert view(new_p1.last_state())["your_score"] == 1
     assert view(new_host.last_state())["correct_index"] == 0
@@ -425,17 +436,19 @@ async def test_outgoing_snapshots_do_not_leak_secrets(tmp_path: Path) -> None:
 
     host_payloads = [
         snapshot
-        for snapshot in (view(message) for message in ctx.host_fake.states())
+        for snapshot in (
+            view(message) for message in ctx.host_fake.states() if message["view"]["game"]
+        )
         if snapshot["phase"] == "question"
     ]
     player_payloads = [
         snapshot
-        for snapshot in (view(message) for message in p1.fake.states())
+        for snapshot in (view(message) for message in p1.fake.states() if message["view"]["game"])
         if snapshot["phase"] == "question"
     ]
     player_payloads += [
         snapshot
-        for snapshot in (view(message) for message in p2.fake.states())
+        for snapshot in (view(message) for message in p2.fake.states() if message["view"]["game"])
         if snapshot["phase"] == "question"
     ]
     assert host_payloads and player_payloads, "старт должен был разослать состояние"
@@ -451,7 +464,7 @@ async def test_outgoing_snapshots_do_not_leak_secrets(tmp_path: Path) -> None:
         assert "SECRET_FUTURE_PROMPT" not in text
 
     clear_messages(*ctx.all_fakes)
-    await ctx.manager.handle_player_message(p1.conn, {"type": "answer", "option": 0}, 101.0)
+    await ctx.manager.handle_player_message(p1.conn, {"type": "game.answer", "option": 0}, 101.0)
     for fake in ctx.all_fakes:
         text = json.dumps(fake.messages, ensure_ascii=False)
         assert "SECRET_NOTE" not in text
@@ -462,7 +475,7 @@ async def test_outgoing_snapshots_do_not_leak_secrets(tmp_path: Path) -> None:
     assert view(p1.fake.last_state())["your_answer"] == 0
 
     clear_messages(*ctx.all_fakes)
-    await ctx.manager.handle_player_message(p2.conn, {"type": "answer", "option": 1}, 102.0)
+    await ctx.manager.handle_player_message(p2.conn, {"type": "game.answer", "option": 1}, 102.0)
     for fake in ctx.all_fakes:
         last = view(fake.last_state())
         assert last["phase"] == "reveal"
@@ -476,7 +489,7 @@ async def test_outgoing_snapshots_do_not_leak_secrets(tmp_path: Path) -> None:
 async def test_non_host_commands_are_ignored_when_room_removed(tmp_path: Path) -> None:
     write_pack(tmp_path)
     manager, clock = make_manager(tmp_path, codes=["ABCD"])
-    room = manager.create_room("test")
+    room = manager.create_room("quiz", {"pack_id": "test"})
     host = FakeConnection()
     host_conn = await manager.connect_host("ABCD", room.host_token, host.send, host.close)
 
@@ -489,7 +502,7 @@ async def test_non_host_commands_are_ignored_when_room_removed(tmp_path: Path) -
         close=FakeConnection().close,
         closed=True,
     )
-    await manager.handle_host_message(closed, {"type": "close"}, clock.value)
+    await manager.handle_host_message(closed, {"type": "room.close"}, clock.value)
     assert manager.get_room("ABCD") is room
 
     await manager.handle_host_message(host_conn, {"type": "clear"}, clock.value)

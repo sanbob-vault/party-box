@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
-import type { ServerMessage, View } from './types';
+import type { RoomView, ServerMessage } from './types';
 
 export type SocketStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'auth_error';
 
@@ -10,7 +10,7 @@ export interface SocketError {
 }
 
 export interface RoomSocket {
-  view: View | null;
+  view: RoomView | null;
   revision: number;
   status: SocketStatus;
   authMessage: string;
@@ -26,7 +26,7 @@ export function useRoomSocket(
   code: string | null,
   token: string | null,
 ): RoomSocket {
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<RoomView | null>(null);
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState<SocketStatus>('idle');
   const [authMessage, setAuthMessage] = useState('');

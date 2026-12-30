@@ -1,12 +1,15 @@
-import { isLocalhost, secondsLabel, withPlural } from '../shared/format';
-import type { LobbyView } from '../shared/types';
-import type { HostCommand } from './commands';
+import type { ComponentType } from 'preact';
+
+import { isLocalhost, withPlural } from '../format';
+import type { LobbyDetailsProps } from '../gameModule';
+import type { RoomView } from '../types';
 
 interface LobbyScreenProps {
-  view: LobbyView;
+  view: RoomView;
+  LobbyDetails: ComponentType<LobbyDetailsProps>;
   disabled: boolean;
-  pending: HostCommand | null;
-  onCommand: (command: HostCommand) => void;
+  pending: string | null;
+  onCommand: (type: string) => void;
   onClose: () => void;
 }
 
@@ -17,11 +20,19 @@ function initial(name: string): string {
   return chars.length > 0 ? chars[0].toUpperCase() : '?';
 }
 
-export function LobbyScreen({ view, disabled, pending, onCommand, onClose }: LobbyScreenProps) {
+export function LobbyScreen({
+  view,
+  LobbyDetails,
+  disabled,
+  pending,
+  onCommand,
+  onClose,
+}: LobbyScreenProps) {
+  const { room } = view;
   const origin = window.location.origin;
   const local = isLocalhost(window.location.hostname);
   const exampleHost = `http://192.168.1.10${window.location.port ? `:${window.location.port}` : ''}/host`;
-  const canStart = view.players.length >= view.min_players;
+  const canStart = room.players.length >= room.min_players;
   const busy = disabled || pending !== null;
 
   return (
@@ -39,26 +50,13 @@ export function LobbyScreen({ view, disabled, pending, onCommand, onClose }: Lob
         <div class="panel join-panel">
           <div>
             <p class="eyebrow">Комната открыта</p>
-            <h1 class="lobby-title">{view.title}</h1>
-            <div class="lobby-meta">
-              <span class="meta-chip">
-                {withPlural(view.settings.rounds, 'раунд', 'раунда', 'раундов')}
-              </span>
-              <span class="meta-chip">
-                {secondsLabel(view.settings.question_seconds)} на вопрос
-              </span>
-              {typeof view.question_count === 'number' ? (
-                <span class="meta-chip">
-                  {withPlural(view.question_count, 'вопрос', 'вопроса', 'вопросов')} в наборе
-                </span>
-              ) : null}
-            </div>
+            <LobbyDetails data={view.lobby} />
           </div>
 
           <div class="join-code-block">
             <span class="join-label">Код комнаты</span>
-            <div class="room-code" aria-label={`Код комнаты ${view.code}`}>
-              {view.code}
+            <div class="room-code" aria-label={`Код комнаты ${room.code}`}>
+              {room.code}
             </div>
           </div>
 
@@ -75,19 +73,19 @@ export function LobbyScreen({ view, disabled, pending, onCommand, onClose }: Lob
         <div class="panel players-panel">
           <div class="panel-head">
             <h2>Игроки</h2>
-            <span class="badge" aria-label={`Игроков: ${view.players.length}`}>
-              {view.players.length}
+            <span class="badge" aria-label={`Игроков: ${room.players.length}`}>
+              {room.players.length}
             </span>
           </div>
 
-          {view.players.length === 0 ? (
+          {room.players.length === 0 ? (
             <div class="empty-state">
               <strong>Пока никого</strong>
               <span>Игроки вводят код комнаты на странице /play — они появятся здесь сразу.</span>
             </div>
           ) : (
             <ul class="player-list" aria-label="Подключившиеся игроки">
-              {view.players.map((player, index) => (
+              {room.players.map((player, index) => (
                 <li class="player-chip" key={player.id}>
                   <span
                     class="player-avatar"
@@ -121,16 +119,16 @@ export function LobbyScreen({ view, disabled, pending, onCommand, onClose }: Lob
           <span class={canStart ? 'footer-hint is-ready' : 'footer-hint'}>
             {canStart
               ? 'Все на месте — можно начинать'
-              : `Минимум для старта — ${withPlural(view.min_players, 'игрок', 'игрока', 'игроков')}`}
+              : `Минимум для старта — ${withPlural(room.min_players, 'игрок', 'игрока', 'игроков')}`}
           </span>
           <button
             type="button"
             class="btn btn-primary btn-large"
-            onClick={() => onCommand('start')}
+            onClick={() => onCommand('room.start')}
             disabled={!canStart || busy}
-            aria-busy={pending === 'start'}
+            aria-busy={pending === 'room.start'}
           >
-            {pending === 'start' ? (
+            {pending === 'room.start' ? (
               <>
                 <span class="spinner" aria-hidden="true" />
                 Запускаем…

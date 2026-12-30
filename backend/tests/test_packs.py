@@ -6,8 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import create_app
-from backend.packs import (
+from backend.games.quiz.packs import (
     MAX_OPTION_LENGTH,
     MAX_OPTIONS,
     MAX_PROMPT_LENGTH,
@@ -18,6 +17,7 @@ from backend.packs import (
     parse_pack,
     read_pack_file,
 )
+from backend.main import create_app
 
 VALID_PACK = {
     "title": "Тестовый квиз",
@@ -250,7 +250,7 @@ def test_packs_api_returns_only_summaries_and_errors(tmp_path: Path) -> None:
     write(tmp_path / "bad.json", bad)
     client = TestClient(create_app(packs_dir=tmp_path))
 
-    response = client.get("/api/packs")
+    response = client.get("/api/games/quiz/packs")
 
     assert response.status_code == 200
     payload = response.json()
@@ -261,5 +261,5 @@ def test_packs_api_returns_only_summaries_and_errors(tmp_path: Path) -> None:
     assert "Так написано в учебнике" not in text
 
     write(tmp_path / "second.json", {**VALID_PACK, "title": "Второй набор"})
-    second = client.get("/api/packs").json()
+    second = client.get("/api/games/quiz/packs").json()
     assert [pack["id"] for pack in second["packs"]] == ["good", "second"]

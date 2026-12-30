@@ -2,6 +2,7 @@ import { render } from 'preact';
 
 import '../styles/base.css';
 import '../styles/play.css';
-import { PlayApp } from './PlayApp';
+import { PlayApp } from '../base/play/PlayApp';
+import { gameModules } from '../games';
 
-render(<PlayApp />, document.getElementById('app')!);
+render(<PlayApp games={gameModules} />, document.getElementById('app')!);
