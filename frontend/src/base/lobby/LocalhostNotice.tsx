@@ -10,7 +10,7 @@ export function LocalhostNotice() {
     <div class="warn-panel" role="status">
       <span>
         <strong>Открыто через localhost.</strong> Для телефонов откройте страницу по IP компьютера в
-        Wi-Fi, например <code>{exampleHost}</code>. Как узнать IP — в README.
+        Wi-Fi, например <code>{exampleHost}</code>.
       </span>
     </div>
   );

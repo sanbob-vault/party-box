@@ -154,10 +154,7 @@ export function PlayApp({ games }: { games: GameModule[] }) {
         <div class="panel play-center-card">
           <p class="eyebrow">Комната {view.room.code}</p>
           <h1>Игра не найдена</h1>
-          <p class="muted">
-            Эта версия приложения не знает игру{' '}
-            <span class="mono">{view.room.game_id ?? '—'}</span>.
-          </p>
+          <p class="muted">Игра недоступна в этой версии приложения.</p>
           <button type="button" class="btn btn-primary btn-large btn-block" onClick={handleForgetSession}>
             Войти в другую комнату
           </button>

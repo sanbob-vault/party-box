@@ -3,33 +3,14 @@ import { useEffect, useState } from 'preact/hooks';
 import { withPlural } from '../../../base/format';
 import type { GameSettingsProps } from '../../../base/gameModule';
 import { fetchPacks } from '../api';
-import type { PackIssue, PackSummary } from '../types';
+import type { PackSummary } from '../types';
 
 function suggestedRounds(pack: PackSummary): number {
   return Math.min(8, pack.question_count);
 }
 
-function IssuesPanel({ issues }: { issues: PackIssue[] }) {
-  if (issues.length === 0) {
-    return null;
-  }
-  return (
-    <div class="issues-panel">
-      <h3>Не удалось загрузить</h3>
-      <ul class="issue-list">
-        {issues.map((issue, index) => (
-          <li key={`${issue.file}-${index}`}>
-            <strong>{issue.file}</strong> — {issue.message}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsProps) {
   const [packs, setPacks] = useState<PackSummary[]>([]);
-  const [issues, setIssues] = useState<PackIssue[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -49,7 +30,6 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
           return;
         }
         setPacks(data.packs);
-        setIssues(data.errors);
         const first = data.packs[0] ?? null;
         setSelectedId(first ? first.id : null);
         setRounds(first ? String(suggestedRounds(first)) : '');
@@ -146,7 +126,7 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
                 Набор вопросов
               </span>
               <span class="form-hint">
-                {withPlural(packs.length, 'набор', 'набора', 'наборов')} в materials/quiz
+                {withPlural(packs.length, 'набор', 'набора', 'наборов')}
               </span>
             </div>
             <div class="pack-list" role="radiogroup" aria-labelledby="pack-label">
@@ -165,8 +145,7 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
                     <span class="pack-body">
                       <span class="pack-title">{pack.title}</span>
                       <span class="pack-meta">
-                        {withPlural(pack.question_count, 'вопрос', 'вопроса', 'вопросов')} ·{' '}
-                        <span class="mono">{pack.id}</span>
+                        {withPlural(pack.question_count, 'вопрос', 'вопроса', 'вопросов')}
                       </span>
                     </span>
                   </label>
@@ -174,8 +153,6 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
               })}
             </div>
           </div>
-
-          <IssuesPanel issues={issues} />
 
           <div class="setup-fields">
             <label class="field">
@@ -245,11 +222,7 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
 
       {!loading && !loadError && packs.length === 0 ? (
         <>
-          <div class="empty-packs">
-            В папке <code>materials/quiz/</code> нет готовых наборов. Добавьте туда JSON-файл в
-            формате из README — сервер подхватит его без перезапуска.
-          </div>
-          <IssuesPanel issues={issues} />
+          <div class="empty-packs">Нет доступных наборов вопросов.</div>
           <button
             type="button"
             class="btn btn-ghost"

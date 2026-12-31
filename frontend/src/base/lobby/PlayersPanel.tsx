@@ -34,7 +34,7 @@ export function PlayersPanel({
       {players.length === 0 ? (
         <div class="empty-state">
           <strong>Пока никого</strong>
-          <span>Игроки вводят код комнаты на странице /play — они появятся здесь сразу.</span>
+          <span>Игроки появятся здесь, как только подключатся.</span>
         </div>
       ) : isHost ? (
         <ul class="player-list" aria-label="Подключившиеся игроки">
@@ -61,12 +61,6 @@ export function PlayersPanel({
       )}
 
       {children}
-
-      {isHost ? (
-        <p class="players-tip">
-          Ведущий тоже может играть с телефона — просто введите код комнаты на своём устройстве.
-        </p>
-      ) : null}
     </div>
   );
 }

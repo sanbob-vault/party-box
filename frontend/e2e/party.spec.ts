@@ -145,10 +145,6 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(host.locator('.game-card')).toHaveCount(1);
     await host.locator('.game-card').filter({ hasText: 'Квиз' }).click();
     await expect(host.locator('.pack-card')).toHaveCount(2);
-    await expect(host.locator('.issues-panel')).toContainText('broken.json');
-    await expect(host.locator('.issues-panel')).toContainText(
-      'answer должен совпадать с одним из вариантов',
-    );
     await assertNoVerticalScroll(host);
 
     await host.locator('.pack-card').filter({ hasText: 'Тестовый квиз' }).click();

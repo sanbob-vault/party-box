@@ -131,7 +131,7 @@ export function HostSetupScreen({
                       <span class="game-card-desc">{game.description}</span>
                       {available ? null : (
                         <span class="game-card-warn">
-                          Эта версия приложения не умеет показывать эту игру.
+                          Игра недоступна в этой версии приложения.
                         </span>
                       )}
                     </button>
@@ -141,9 +141,7 @@ export function HostSetupScreen({
             ) : null}
 
             {!loading && !error && games.length === 0 ? (
-              <div class="empty-note">
-                Сервер не сообщил ни об одной игре. Добавьте игру в реестр и обновите страницу.
-              </div>
+              <div class="empty-note">Пока нет доступных игр.</div>
             ) : null}
           </>
         )}

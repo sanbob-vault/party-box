@@ -476,16 +476,6 @@
   font-weight: 700;
 }
 
-.players-tip {
-  flex: none;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-size: 0.84rem;
-  line-height: 1.4;
-  color: var(--ink-faint);
-}
-
 /* ===== Lobby footer ===== */
 
 .lobby-footer {

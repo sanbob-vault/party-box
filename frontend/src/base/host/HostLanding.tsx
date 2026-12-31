@@ -99,9 +99,7 @@ export function HostLanding({
         ) : null}
 
         {!gamesLoading && !gamesError && games.length === 0 ? (
-          <div class="empty-note">
-            В приложении пока нет доступных игр. Комнату создать можно, но выбрать будет нечего.
-          </div>
+          <div class="empty-note">Пока нет доступных игр.</div>
         ) : null}
 
         {error ? (

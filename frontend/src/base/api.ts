@@ -19,7 +19,7 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(url, init);
   } catch {
-    throw new ApiError('Сервер недоступен. Проверьте, что он запущен, и попробуйте ещё раз.', 0);
+    throw new ApiError('Сервер недоступен. Попробуйте ещё раз.', 0);
   }
 
   let payload: unknown = null;

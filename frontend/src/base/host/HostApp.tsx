@@ -201,7 +201,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
             Открываем комнату <span class="mono">{session.code}</span>
           </p>
           {status === 'reconnecting' ? (
-            <p class="muted">Сервер пока не отвечает. Проверьте, что он запущен.</p>
+            <p class="muted">Сервер пока не отвечает.</p>
           ) : null}
           <button
             type="button"
@@ -233,10 +233,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
         <div class="panel center-card">
           <p class="eyebrow">Комната {view.room.code}</p>
           <h1>Игра не найдена</h1>
-          <p class="muted">
-            Эта версия приложения не знает игру{' '}
-            <span class="mono">{view.room.game_id ?? '—'}</span>.
-          </p>
+          <p class="muted">Игра недоступна в этой версии приложения.</p>
           <button
             type="button"
             class="btn btn-primary btn-large"
