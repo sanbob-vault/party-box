@@ -1,0 +1,38 @@
+.template-game {
+  flex: 1;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding-top: 12px;
+}
+
+.template-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.template-board {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+}
+
+.template-board li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.template-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.template-tap {
+  min-height: 140px;
+  font-size: 1.6rem;
+}
