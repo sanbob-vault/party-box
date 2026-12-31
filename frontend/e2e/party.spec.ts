@@ -55,9 +55,41 @@ test('ведущий и два игрока проходят партию, пе�
   const boris = borisSession.page;
 
   try {
-    // --- Настройка комнаты ---
+    // --- Создание комнаты и выбор игры прямо в лобби ---
     await host.goto('/host');
     await expect(host.getByRole('button', { name: 'Создать комнату' })).toBeVisible();
+    await expect(host.locator('.landing-games')).toContainText('Квиз');
+    await host.getByRole('button', { name: 'Создать комнату' }).click();
+    await expect(host.locator('.room-code')).toBeVisible();
+
+    const code = (await host.locator('.room-code').innerText()).trim();
+    expect(code).toHaveLength(4);
+    const origin = new URL(host.url()).origin;
+    await expect(host.locator('.address-value')).toHaveText(`${origin}/play`);
+    await expect(host.locator('.warn-panel')).toContainText('Открыто через localhost.');
+    await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
+    await assertNoHorizontalOverflow(host);
+
+    // Игрок может войти в комнату, пока ведущий ещё выбирает игру.
+    await alice.goto('/play');
+    await alice.locator('.join-code-input').fill('ZZZZ');
+    await alice.locator('.join-name-input').fill('Аня');
+    await alice.getByRole('button', { name: 'Войти в комнату' }).click();
+    await expect(alice.getByRole('alert')).toContainText('Комната не найдена');
+    await assertNoHorizontalOverflow(alice);
+
+    await alice.locator('.join-code-input').fill(code.toLowerCase());
+    await alice.getByRole('button', { name: 'Войти в комнату' }).click();
+    await expect(alice.getByText('Вы вошли как')).toBeVisible();
+    await expect(alice.locator('.play-player-name')).toHaveText(['Аня']);
+    await expect(alice.getByRole('heading', { name: 'Игра ещё не выбрана' })).toBeVisible();
+    await expect(
+      alice.getByText('Ведущий выбирает игру. Как только выберет, здесь появится описание.'),
+    ).toBeVisible();
+
+    // --- Настройка квиза в лобби ---
+    await expect(host.locator('.game-card')).toHaveCount(1);
+    await host.locator('.game-card').filter({ hasText: 'Квиз' }).click();
     await expect(host.locator('.pack-card')).toHaveCount(2);
     await expect(host.locator('.issues-panel')).toContainText('broken.json');
     await expect(host.locator('.issues-panel')).toContainText(
@@ -70,38 +102,21 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(roundsInput).toHaveValue('4');
 
     await roundsInput.fill('99');
-    await host.getByRole('button', { name: 'Создать комнату' }).click();
+    await host.getByRole('button', { name: 'Показать игрокам' }).click();
     await expect(host.getByRole('alert')).toContainText('Число раундов — от 1 до 4.');
-    await expect(host.locator('.room-code')).toHaveCount(0);
+    await expect(host.locator('.lobby-title')).toHaveCount(0);
 
     await roundsInput.fill('2');
     await secondsInput.fill('15');
-    await host.getByRole('button', { name: 'Создать комнату' }).click();
-    await expect(host.locator('.room-code')).toBeVisible();
-
-    const code = (await host.locator('.room-code').innerText()).trim();
-    expect(code).toHaveLength(4);
-    const origin = new URL(host.url()).origin;
-    await expect(host.locator('.address-value')).toHaveText(`${origin}/play`);
-    await expect(host.locator('.warn-panel')).toContainText('Открыто через localhost.');
+    await host.getByRole('button', { name: 'Показать игрокам' }).click();
+    await expect(host.locator('.lobby-title')).toHaveText('Тестовый квиз');
+    await expect(host.locator('.room-code')).toHaveText(code);
     await expect(host.locator('.footer-hint')).toContainText('Минимум для старта — 2 игрока');
     await expect(host.getByRole('button', { name: 'Начать игру' })).toBeDisabled();
-    await assertNoHorizontalOverflow(host);
-
-    // --- Подключение игроков и понятные ошибки входа ---
-    await alice.goto('/play');
-    await alice.locator('.join-code-input').fill('ZZZZ');
-    await alice.locator('.join-name-input').fill('Аня');
-    await alice.getByRole('button', { name: 'Войти в комнату' }).click();
-    await expect(alice.getByRole('alert')).toContainText('Комната не найдена');
-    await assertNoHorizontalOverflow(alice);
-
-    await alice.locator('.join-code-input').fill(code.toLowerCase());
-    await alice.getByRole('button', { name: 'Войти в комнату' }).click();
-    await expect(alice.getByText('Вы вошли как')).toBeVisible();
-    await expect(alice.locator('.play-player-name')).toHaveText(['Аня']);
     await expect(host.locator('.player-chip')).toHaveCount(1);
-    await expect(host.getByRole('button', { name: 'Начать игру' })).toBeDisabled();
+    await expect(alice.locator('.play-title')).toHaveText('Тестовый квиз');
+    await assertNoHorizontalOverflow(host);
+    await assertNoHorizontalOverflow(alice);
 
     await boris.goto('/play');
     await boris.locator('.join-code-input').fill(code);
@@ -112,6 +127,7 @@ test('ведущий и два игрока проходят партию, пе�
     await boris.locator('.join-name-input').fill('Борис');
     await boris.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(boris.getByText('Вы вошли как')).toBeVisible();
+    await expect(boris.locator('.play-title')).toHaveText('Тестовый квиз');
     await expect(host.locator('.player-chip')).toHaveCount(2);
     await expect(host.getByRole('button', { name: 'Начать игру' })).toBeEnabled();
     await expect(alice.getByText('Все на месте. Ждём, пока ведущий начнёт игру…')).toBeVisible();
@@ -270,12 +286,34 @@ test('ведущий и два игрока проходят партию, пе�
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
 
-    // --- Сыграть ещё раз: те же игроки в лобби, можно позвать нового ---
+    // --- Сыграть ещё раз: та же игра и те же игроки ---
     await host.getByRole('button', { name: 'Сыграть ещё' }).click();
+    await expect(host.locator('.lobby-title')).toHaveText('Тестовый квиз');
     await expect(host.locator('.room-code')).toHaveText(code);
     await expect(host.locator('.player-chip')).toHaveCount(2);
     for (const page of [alice, boris]) {
       await expect(page.getByText('Вы вошли как')).toBeVisible();
+      await expect(page.locator('.play-title')).toHaveText('Тестовый квиз');
+    }
+
+    // --- Сменить игру: та же комната и игроки, снова выбор игры ---
+    await host.getByRole('button', { name: 'Сменить игру' }).click();
+    await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
+    await expect(host.locator('.room-code')).toHaveText(code);
+    await expect(host.locator('.setup-intro .eyebrow')).toContainText('2 игрока');
+    for (const page of [alice, boris]) {
+      await expect(page.getByRole('heading', { name: 'Игра ещё не выбрана' })).toBeVisible();
+    }
+
+    await host.locator('.game-card').filter({ hasText: 'Квиз' }).click();
+    await host.locator('.pack-card').filter({ hasText: 'Тестовый квиз' }).click();
+    await host.locator('.setup-fields input[type="number"]').nth(0).fill('2');
+    await host.locator('.setup-fields input[type="number"]').nth(1).fill('15');
+    await host.getByRole('button', { name: 'Показать игрокам' }).click();
+    await expect(host.locator('.lobby-title')).toHaveText('Тестовый квиз');
+    await expect(host.locator('.player-chip')).toHaveCount(2);
+    for (const page of [alice, boris]) {
+      await expect(page.locator('.play-title')).toHaveText('Тестовый квиз');
     }
 
     const vikaSession = await openPlayer(browser);
@@ -326,15 +364,25 @@ test('длинные тексты и шесть вариантов не лома
 
   try {
     await host.goto('/host');
+    await host.getByRole('button', { name: 'Создать комнату' }).click();
+    await expect(host.locator('.room-code')).toBeVisible();
+    const code = (await host.locator('.room-code').innerText()).trim();
+    await assertNoHorizontalOverflow(host);
+
+    await host.locator('.game-card').filter({ hasText: 'Квиз' }).click();
     await host
       .locator('.pack-card')
       .filter({ hasText: 'Очень длинный квиз' })
       .click();
     const roundsInput = host.locator('.setup-fields input[type="number"]').nth(0);
     await expect(roundsInput).toHaveValue('1');
-    await host.getByRole('button', { name: 'Создать комнату' }).click();
-    await expect(host.locator('.room-code')).toBeVisible();
-    const code = (await host.locator('.room-code').innerText()).trim();
+    await assertNoHorizontalOverflow(host);
+
+    await host.getByRole('button', { name: 'Показать игрокам' }).click();
+    await expect(host.locator('.lobby-title')).toHaveText(
+      'Очень длинный квиз для проверки вёрстки на большом экране и телефоне',
+    );
+    await expect(host.locator('.room-code')).toHaveText(code);
     await assertNoHorizontalOverflow(host);
 
     await joinPlayer(alice, code, 'Александра Оченьдлинная');

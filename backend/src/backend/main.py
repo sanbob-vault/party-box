@@ -27,13 +27,6 @@ logger = logging.getLogger(__name__)
 TIMER_POLL_SECONDS = 0.05
 
 
-class CreateRoomRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    game_id: StrictStr
-    settings: dict[str, Any]
-
-
 class JoinRoomRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -125,12 +118,9 @@ def create_app(
         return {"games": registry.summaries()}
 
     @app.post("/api/rooms", status_code=201)
-    async def create_room(payload: CreateRoomRequest | None = None) -> dict[str, str]:
+    async def create_room() -> dict[str, str]:
         try:
-            if payload is None:
-                room = manager.create_room()
-            else:
-                room = manager.create_room(payload.game_id, payload.settings)
+            room = manager.create_room()
         except RoomError as error:
             raise HTTPException(status_code=error.status, detail=error.message) from error
         return {"code": room.code, "host_token": room.host_token}

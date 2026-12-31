@@ -12,6 +12,11 @@ from tests.helpers import write_pack
 FORBIDDEN_BEFORE_REVEAL = {"correct_index", "note", "counts", "was_correct", "leaderboard"}
 
 
+def preconfigure(client: TestClient, code: str, settings: dict[str, object]) -> None:
+    manager = client.app.state.manager  # type: ignore[attr-defined]
+    manager.configure_room(manager.get_room(code), "quiz", settings)
+
+
 def make_client(tmp_path: Path, codes: list[str]) -> TestClient:
     code_iter = iter(codes)
     app = create_app(
@@ -54,15 +59,10 @@ def test_full_game_over_websocket(tmp_path: Path) -> None:
     write_pack(tmp_path, count=4)
 
     with make_client(tmp_path, codes=["ABCD"]) as client:
-        created = client.post(
-            "/api/rooms",
-            json={
-                "game_id": "quiz",
-                "settings": {"pack_id": "test", "rounds": 2, "question_seconds": 10},
-            },
-        )
+        created = client.post("/api/rooms")
         assert created.status_code == 201
         host_token = created.json()["host_token"]
+        preconfigure(client, "ABCD", {"pack_id": "test", "rounds": 2, "question_seconds": 10})
 
         first = client.post("/api/rooms/ABCD/join", json={"name": "Аня"}).json()
         second = client.post("/api/rooms/ABCD/join", json={"name": "Борис"}).json()

@@ -1,8 +1,9 @@
 import type { ComponentType } from 'preact';
 
-export interface GameSetupProps {
-  notice: string | null;
-  onCreated: (code: string, token: string) => void;
+export interface GameSettingsProps {
+  disabled: boolean;
+  submitting: boolean;
+  onSubmit: (settings: Record<string, unknown>) => void;
 }
 
 export interface LobbyDetailsProps {
@@ -15,7 +16,7 @@ export interface HostGameProps {
   disabled: boolean;
   pending: string | null;
   onGameAction: (action: string) => void;
-  onRoomAction: (action: 'close' | 'play_again') => void;
+  onRoomAction: (action: 'close' | 'play_again' | 'change_game') => void;
 }
 
 export interface PlayerGameProps {
@@ -33,8 +34,7 @@ export interface PlayerGameProps {
  */
 export interface GameModule {
   id: string;
-  title: string;
-  Setup: ComponentType<GameSetupProps>;
+  Settings: ComponentType<GameSettingsProps>;
   HostLobby: ComponentType<LobbyDetailsProps>;
   HostGame: ComponentType<HostGameProps>;
   PlayerLobby: ComponentType<LobbyDetailsProps>;

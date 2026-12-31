@@ -32,7 +32,8 @@ export function LobbyScreen({
   const origin = window.location.origin;
   const local = isLocalhost(window.location.hostname);
   const exampleHost = `http://192.168.1.10${window.location.port ? `:${window.location.port}` : ''}/host`;
-  const canStart = room.players.length >= room.min_players;
+  const minPlayers = room.min_players;
+  const canStart = minPlayers !== null && room.players.length >= minPlayers;
   const busy = disabled || pending !== null;
 
   return (
@@ -107,19 +108,39 @@ export function LobbyScreen({
       </div>
 
       <footer class="lobby-footer">
-        <button
-          type="button"
-          class="btn btn-danger btn-small"
-          onClick={onClose}
-          disabled={busy}
-        >
-          Закрыть комнату
-        </button>
+        <div class="lobby-footer-left">
+          <button
+            type="button"
+            class="btn btn-ghost btn-small"
+            onClick={() => onCommand('room.clear_game')}
+            disabled={busy}
+            aria-busy={pending === 'room.clear_game'}
+          >
+            {pending === 'room.clear_game' ? (
+              <>
+                <span class="spinner" aria-hidden="true" />
+                Меняем игру…
+              </>
+            ) : (
+              'Сменить игру'
+            )}
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger btn-small"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Закрыть комнату
+          </button>
+        </div>
         <div class="footer-group">
           <span class={canStart ? 'footer-hint is-ready' : 'footer-hint'}>
             {canStart
               ? 'Все на месте — можно начинать'
-              : `Минимум для старта — ${withPlural(room.min_players, 'игрок', 'игрока', 'игроков')}`}
+              : minPlayers !== null
+                ? `Минимум для старта — ${withPlural(minPlayers, 'игрок', 'игрока', 'игроков')}`
+                : 'Сначала выберите игру'}
           </span>
           <button
             type="button"

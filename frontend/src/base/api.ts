@@ -44,15 +44,8 @@ export function fetchGames(): Promise<GamesResponse> {
   return request<GamesResponse>('/api/games');
 }
 
-export function createRoom(
-  gameId: string,
-  settings: Record<string, unknown>,
-): Promise<CreateRoomResponse> {
-  return request<CreateRoomResponse>('/api/rooms', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ game_id: gameId, settings }),
-  });
+export function createRoom(): Promise<CreateRoomResponse> {
+  return request<CreateRoomResponse>('/api/rooms', { method: 'POST' });
 }
 
 export function joinRoom(code: string, name: string): Promise<JoinRoomResponse> {

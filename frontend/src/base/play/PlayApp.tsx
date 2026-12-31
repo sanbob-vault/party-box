@@ -127,7 +127,10 @@ export function PlayApp({ games }: { games: GameModule[] }) {
     setNotice('Не удалось подключиться к сохранённой комнате. Войдите заново.');
   };
 
-  const gameModule = view ? (games.find((game) => game.id === view.room.game_id) ?? null) : null;
+  const gameModule =
+    view && view.room.game_id !== null
+      ? (games.find((game) => game.id === view.room.game_id) ?? null)
+      : null;
   const showClosed = closed || status === 'closed';
   let content: ComponentChildren = null;
 
@@ -174,6 +177,8 @@ export function PlayApp({ games }: { games: GameModule[] }) {
         </div>
       </div>
     );
+  } else if (view.room.phase === 'lobby' && view.room.game_id === null) {
+    content = <LobbyScreen view={view} LobbyDetails={null} />;
   } else if (!gameModule) {
     content = (
       <div class="play-center">
@@ -181,7 +186,8 @@ export function PlayApp({ games }: { games: GameModule[] }) {
           <p class="eyebrow">Комната {view.room.code}</p>
           <h1>Игра не найдена</h1>
           <p class="muted">
-            Эта версия приложения не знает игру <span class="mono">{view.room.game_id}</span>.
+            Эта версия приложения не знает игру{' '}
+            <span class="mono">{view.room.game_id ?? '—'}</span>.
           </p>
           <button type="button" class="btn btn-primary btn-large btn-block" onClick={handleForgetSession}>
             Войти в другую комнату

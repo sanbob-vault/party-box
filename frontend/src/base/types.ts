@@ -7,9 +7,9 @@ export interface RoomPlayer {
 
 export interface RoomState {
   code: string;
-  game_id: string;
+  game_id: string | null;
   phase: RoomPhase;
-  min_players: number;
+  min_players: number | null;
   players: RoomPlayer[];
   you?: RoomPlayer;
 }
@@ -33,6 +33,7 @@ export type ServerMessage =
 export interface GameSummary {
   id: string;
   title: string;
+  description: string;
   min_players: number;
 }
 

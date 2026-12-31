@@ -6,6 +6,7 @@ interface FinishedScreenProps {
   disabled: boolean;
   pending: string | null;
   onPlayAgain: () => void;
+  onChangeGame: () => void;
   onClose: () => void;
 }
 
@@ -14,6 +15,7 @@ export function FinishedScreen({
   disabled,
   pending,
   onPlayAgain,
+  onChangeGame,
   onClose,
 }: FinishedScreenProps) {
   const board = view.leaderboard;
@@ -68,6 +70,22 @@ export function FinishedScreen({
               </>
             ) : (
               'Сыграть ещё'
+            )}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-large"
+            onClick={onChangeGame}
+            disabled={disabled}
+            aria-busy={pending === 'room.clear_game'}
+          >
+            {pending === 'room.clear_game' ? (
+              <>
+                <span class="spinner" aria-hidden="true" />
+                Открываем выбор игры…
+              </>
+            ) : (
+              'Выбрать другую игру'
             )}
           </button>
           <button

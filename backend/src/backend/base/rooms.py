@@ -431,12 +431,11 @@ class RoomManager:
             await self._broadcast(room, now)
         return changed
 
-    async def _configure_game(
+    def configure_room(
         self,
         room: Room,
         game_id: str,
-        settings: Mapping[str, Any],
-        now: float,
+        settings: Mapping[str, Any] | None = None,
     ) -> None:
         if room.phase == "playing":
             raise RoomError("game_in_progress", "Игра уже идёт", 409)
@@ -444,6 +443,15 @@ class RoomManager:
             raise RoomError("not_in_lobby", "Сначала вернитесь в лобби", 409)
         definition, validated_settings = self._resolve_game(game_id, settings)
         room.configure(definition, validated_settings)
+
+    async def _configure_game(
+        self,
+        room: Room,
+        game_id: str,
+        settings: Mapping[str, Any],
+        now: float,
+    ) -> None:
+        self.configure_room(room, game_id, settings)
         if self._rooms.get(room.code) is room:
             await self._broadcast(room, now)
 

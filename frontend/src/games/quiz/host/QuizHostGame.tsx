@@ -20,6 +20,7 @@ export function QuizHostGame({
         disabled={disabled}
         pending={pending}
         onPlayAgain={() => onRoomAction('play_again')}
+        onChangeGame={() => onRoomAction('change_game')}
         onClose={() => onRoomAction('close')}
       />
     );

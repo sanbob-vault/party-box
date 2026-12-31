@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
 import type { GameModule } from '../gameModule';
+import { useGameCatalog } from '../useGameCatalog';
 import { useRoomSocket } from '../useRoomSocket';
+import { HostLanding } from './HostLanding';
+import { HostSetupScreen } from './HostSetupScreen';
 import { LobbyScreen } from './LobbyScreen';
 
 interface HostSession {
@@ -66,6 +69,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const prevRevision = useRef(0);
+  const catalog = useGameCatalog();
 
   const socket = useRoomSocket('host', session?.code ?? null, session?.token ?? null);
   const { view, revision, status, authMessage, serverError, send, dismissError } = socket;
@@ -134,15 +138,19 @@ export function HostApp({ games }: { games: GameModule[] }) {
     setSession(next);
   };
 
-  const handleCommand = (type: string) => {
+  const handleCommand = (type: string, payload?: Record<string, unknown>) => {
     if (!session || pendingRef.current !== null || status !== 'open') {
       return;
     }
     pendingRef.current = type;
     setPending(type);
-    if (!send({ type })) {
+    if (!send({ ...payload, type })) {
       clearPending();
     }
+  };
+
+  const handleConfigure = (gameId: string, settings: Record<string, unknown>) => {
+    handleCommand('room.configure', { game_id: gameId, settings });
   };
 
   const handleClose = () => {
@@ -167,10 +175,22 @@ export function HostApp({ games }: { games: GameModule[] }) {
     setNotice('Не удалось подключиться к сохранённой комнате. Создайте новую.');
   };
 
-  const setupModule = games[0] ?? null;
-  const gameModule = view ? (games.find((game) => game.id === view.room.game_id) ?? null) : null;
+  const gameModule =
+    view && view.room.game_id !== null
+      ? (games.find((game) => game.id === view.room.game_id) ?? null)
+      : null;
   const disabled = status !== 'open' || pending !== null;
   const showClosed = closed || status === 'closed';
+
+  const handleRoomAction = (action: 'close' | 'play_again' | 'change_game') => {
+    if (action === 'close') {
+      handleClose();
+    } else if (action === 'change_game') {
+      handleCommand('room.clear_game');
+    } else {
+      handleCommand('room.play_again');
+    }
+  };
 
   let content: ComponentChildren = null;
 
@@ -190,20 +210,17 @@ export function HostApp({ games }: { games: GameModule[] }) {
       </div>
     );
   } else if (!session || status === 'auth_error') {
-    content = setupModule ? (
-      <setupModule.Setup
+    content = (
+      <HostLanding
         notice={
           notice ?? (status === 'auth_error' ? authMessage || 'Сессия устарела.' : null)
         }
+        games={catalog.games}
+        gamesLoading={catalog.loading}
+        gamesError={catalog.error}
+        onRetryGames={catalog.reload}
         onCreated={handleCreated}
       />
-    ) : (
-      <div class="center-screen">
-        <div class="panel center-card">
-          <h1>Нет доступных игр</h1>
-          <p class="muted">В приложении не зарегистрировано ни одной игры.</p>
-        </div>
-      </div>
     );
   } else if (!view) {
     content = (
@@ -228,6 +245,20 @@ export function HostApp({ games }: { games: GameModule[] }) {
         </div>
       </div>
     );
+  } else if (view.room.phase === 'lobby' && view.room.game_id === null) {
+    content = (
+      <HostSetupScreen
+        view={view}
+        games={catalog.games}
+        modules={games}
+        loading={catalog.loading}
+        error={catalog.error}
+        onRetry={catalog.reload}
+        disabled={disabled}
+        pending={pending}
+        onConfigure={handleConfigure}
+      />
+    );
   } else if (!gameModule) {
     content = (
       <div class="center-screen">
@@ -235,7 +266,8 @@ export function HostApp({ games }: { games: GameModule[] }) {
           <p class="eyebrow">Комната {view.room.code}</p>
           <h1>Игра не найдена</h1>
           <p class="muted">
-            Эта версия приложения не знает игру <span class="mono">{view.room.game_id}</span>.
+            Эта версия приложения не знает игру{' '}
+            <span class="mono">{view.room.game_id ?? '—'}</span>.
           </p>
           <button
             type="button"
@@ -266,9 +298,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
         disabled={disabled}
         pending={pending}
         onGameAction={(action) => handleCommand(`game.${action}`)}
-        onRoomAction={(action) =>
-          action === 'close' ? handleClose() : handleCommand('room.play_again')
-        }
+        onRoomAction={handleRoomAction}
       />
     );
   }

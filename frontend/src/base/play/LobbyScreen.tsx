@@ -13,19 +13,30 @@ function initial(name: string): string {
 
 interface LobbyScreenProps {
   view: RoomView;
-  LobbyDetails: ComponentType<LobbyDetailsProps>;
+  LobbyDetails: ComponentType<LobbyDetailsProps> | null;
 }
 
 export function LobbyScreen({ view, LobbyDetails }: LobbyScreenProps) {
   const { room } = view;
   const you = room.you;
-  const enough = room.players.length >= room.min_players;
+  const hasGame = room.game_id !== null;
+  const minPlayers = room.min_players;
+  const enough = minPlayers !== null && room.players.length >= minPlayers;
+  const waitingText = !hasGame
+    ? 'Ведущий выбирает игру. Как только выберет, здесь появится описание.'
+    : enough
+      ? 'Все на месте. Ждём, пока ведущий начнёт игру…'
+      : `Ждём остальных игроков. Для старта нужно минимум ${withPlural(minPlayers ?? 0, 'игрок', 'игрока', 'игроков')}.`;
 
   return (
     <section class="play-screen play-lobby" aria-label="Лобби">
       <div class="play-heading">
         <p class="eyebrow">Комната {room.code}</p>
-        <LobbyDetails data={view.lobby} />
+        {LobbyDetails ? (
+          <LobbyDetails data={view.lobby} />
+        ) : (
+          <h1 class="play-title">Игра ещё не выбрана</h1>
+        )}
         {you ? (
           <p class="play-sub">
             Вы вошли как <strong>{you.name}</strong>
@@ -60,11 +71,7 @@ export function LobbyScreen({ view, LobbyDetails }: LobbyScreenProps) {
 
         <div class="waiting-line" role="status">
           <span class="spinner" aria-hidden="true" />
-          <span>
-            {enough
-              ? 'Все на месте. Ждём, пока ведущий начнёт игру…'
-              : `Ждём остальных игроков. Для старта нужно минимум ${withPlural(room.min_players, 'игрок', 'игрока', 'игроков')}.`}
-          </span>
+          <span>{waitingText}</span>
         </div>
       </div>
     </section>
