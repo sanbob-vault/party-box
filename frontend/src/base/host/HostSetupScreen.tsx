@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 
-import { isLocalhost, withPlural } from '../format';
+import { isLocalhost, inviteUrl, withPlural } from '../format';
+import { InviteLink } from '../InviteLink';
 import type { GameModule } from '../gameModule';
 import type { GameSummary, RoomView } from '../types';
 
@@ -29,7 +30,6 @@ export function HostSetupScreen({
 }: HostSetupScreenProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { room } = view;
-  const origin = window.location.origin;
   const local = isLocalhost(window.location.hostname);
   const exampleHost = `http://192.168.1.10${window.location.port ? `:${window.location.port}` : ''}/host`;
 
@@ -57,14 +57,10 @@ export function HostSetupScreen({
               {room.code}
             </div>
           </div>
-          <div class="join-address">
-            <span class="join-label">Страница для телефонов</span>
-            <div class="address-value">{origin}/play</div>
-            <p class="join-hint">
-              Откройте её на телефоне и введите код комнаты. Телефон и этот компьютер должны быть
-              в одной сети Wi-Fi.
-            </p>
-          </div>
+          <InviteLink
+            url={inviteUrl(room.code)}
+            hint="Откройте ссылку на телефоне — код комнаты подставится сам. Телефон и этот компьютер должны быть в одной сети Wi-Fi."
+          />
         </div>
 
         {local ? (

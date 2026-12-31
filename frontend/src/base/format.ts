@@ -39,3 +39,7 @@ export function isLocalhost(hostname: string): boolean {
 export function normalizeRoomCodeInput(raw: string): string {
   return raw.replace(/\s+/g, '').toUpperCase().slice(0, 4);
 }
+
+export function inviteUrl(code: string): string {
+  return `${window.location.origin}/play?code=${encodeURIComponent(code)}`;
+}

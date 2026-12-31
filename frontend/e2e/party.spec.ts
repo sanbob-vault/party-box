@@ -65,10 +65,24 @@ test('ведущий и два игрока проходят партию, пе�
     const code = (await host.locator('.room-code').innerText()).trim();
     expect(code).toHaveLength(4);
     const origin = new URL(host.url()).origin;
-    await expect(host.locator('.address-value')).toHaveText(`${origin}/play`);
+    const invite = `${origin}/play?code=${code}`;
+    await expect(host.locator('.address-value')).toHaveText(invite);
     await expect(host.locator('.warn-panel')).toContainText('Открыто через localhost.');
+    await host.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await host.getByRole('button', { name: 'Скопировать ссылку' }).click();
+    await expect(host.getByRole('button', { name: 'Скопировано' })).toBeVisible();
+    expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(invite);
     await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
     await assertNoHorizontalOverflow(host);
+
+    // Ссылка из лобби сразу подставляет код комнаты.
+    const linkSession = await openPlayer(browser);
+    try {
+      await linkSession.page.goto(`/play?code=${code.toLowerCase()}`);
+      await expect(linkSession.page.locator('.join-code-input')).toHaveValue(code);
+    } finally {
+      await linkSession.context.close();
+    }
 
     // Игрок может войти в комнату, пока ведущий ещё выбирает игру.
     await alice.goto('/play');
@@ -111,6 +125,7 @@ test('ведущий и два игрока проходят партию, пе�
     await host.getByRole('button', { name: 'Показать игрокам' }).click();
     await expect(host.locator('.lobby-title')).toHaveText('Тестовый квиз');
     await expect(host.locator('.room-code')).toHaveText(code);
+    await expect(host.locator('.address-value')).toHaveText(invite);
     await expect(host.locator('.footer-hint')).toContainText('Минимум для старта — 2 игрока');
     await expect(host.getByRole('button', { name: 'Начать игру' })).toBeDisabled();
     await expect(host.locator('.player-chip')).toHaveCount(1);

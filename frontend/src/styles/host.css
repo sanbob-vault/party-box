@@ -461,6 +461,22 @@
   user-select: all;
 }
 
+.invite-line {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.invite-line .address-value {
+  flex: 1;
+  min-width: min(100%, 220px);
+}
+
+.invite-copy {
+  flex: none;
+}
+
 .join-hint {
   font-size: 0.88rem;
   line-height: 1.45;
