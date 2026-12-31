@@ -125,9 +125,12 @@ def create_app(
         return {"games": registry.summaries()}
 
     @app.post("/api/rooms", status_code=201)
-    async def create_room(payload: CreateRoomRequest) -> dict[str, str]:
+    async def create_room(payload: CreateRoomRequest | None = None) -> dict[str, str]:
         try:
-            room = manager.create_room(payload.game_id, payload.settings)
+            if payload is None:
+                room = manager.create_room()
+            else:
+                room = manager.create_room(payload.game_id, payload.settings)
         except RoomError as error:
             raise HTTPException(status_code=error.status, detail=error.message) from error
         return {"code": room.code, "host_token": room.host_token}

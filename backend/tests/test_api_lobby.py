@@ -288,3 +288,43 @@ def test_pages_and_missing_frontend_message(tmp_path: Path) -> None:
         assert client.get("/host").text == "<h1>host page</h1>"
         assert client.get("/play").text == "<h1>play page</h1>"
         assert client.get("/").url.path == "/host"
+
+
+def test_rest_create_empty_room_and_configure_via_websocket(tmp_path: Path) -> None:
+    write_pack(tmp_path)
+    with make_client(tmp_path, codes=["ABCD"]) as client:
+        created = client.post("/api/rooms")
+        assert created.status_code == 201
+        host_token = created.json()["host_token"]
+
+        player = client.post("/api/rooms/ABCD/join", json={"name": "Аня"})
+        assert player.status_code == 200
+
+        with client.websocket_connect(f"/ws/host/ABCD?token={host_token}") as host_ws:
+            hello = host_ws.receive_json()
+            assert hello["view"]["room"] == {
+                "code": "ABCD",
+                "game_id": None,
+                "phase": "lobby",
+                "min_players": None,
+                "players": [{"id": "p1", "name": "Аня"}],
+            }
+            assert hello["view"]["lobby"] is None
+
+            host_ws.send_json(
+                {
+                    "type": "room.configure",
+                    "game_id": "quiz",
+                    "settings": {"pack_id": "test"},
+                }
+            )
+            configured = host_ws.receive_json()
+            assert configured["view"]["room"]["game_id"] == "quiz"
+            assert configured["view"]["room"]["min_players"] == 2
+            assert configured["view"]["lobby"]["title"] == "Тестовый квиз"
+
+            host_ws.send_json({"type": "room.clear_game"})
+            cleared = host_ws.receive_json()
+            assert cleared["view"]["room"]["game_id"] is None
+            assert cleared["view"]["lobby"] is None
+            assert [p["name"] for p in cleared["view"]["room"]["players"]] == ["Аня"]

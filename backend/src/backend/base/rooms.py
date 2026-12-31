@@ -97,12 +97,11 @@ class Room:
         *,
         code: str,
         host_token: str,
-        definition: GameDefinition,
-        settings: Any,
+        definition: GameDefinition | None = None,
+        settings: Any = None,
     ) -> None:
         self.code = code
         self.host_token = host_token
-        self.game_id = definition.id
         self.definition = definition
         self.settings = settings
         self.players: list[Player] = []
@@ -116,8 +115,12 @@ class Room:
         return self._game
 
     @property
-    def min_players(self) -> int:
-        return self.definition.min_players
+    def game_id(self) -> str | None:
+        return self.definition.id if self.definition is not None else None
+
+    @property
+    def min_players(self) -> int | None:
+        return self.definition.min_players if self.definition is not None else None
 
     @property
     def phase(self) -> RoomPhase:
@@ -136,12 +139,22 @@ class Room:
         self._next_player_number += 1
         return player
 
+    def configure(self, definition: GameDefinition, settings: Any) -> None:
+        self.definition = definition
+        self.settings = settings
+
+    def clear_game(self) -> None:
+        self._game = None
+        self.definition = None
+        self.settings = None
+
     def start_game(
         self,
         participants: Sequence[Participant],
         rng: random.Random,
         now: float,
     ) -> None:
+        assert self.definition is not None
         self._game = self.definition.create_session(self.settings, participants, rng, now)
 
     def _players_payload(self) -> list[dict[str, str]]:
@@ -162,10 +175,15 @@ class Room:
             payload["you"] = {"id": player.id, "name": player.name}
         return payload
 
+    def _lobby_payload(self) -> dict[str, Any] | None:
+        if self._game is not None or self.definition is None:
+            return None
+        return self.definition.lobby_view(self.settings)
+
     def host_view(self, now: float) -> dict[str, Any]:
         return {
             "room": self._room_payload(),
-            "lobby": self.definition.lobby_view(self.settings) if self._game is None else None,
+            "lobby": self._lobby_payload(),
             "game": self._game.host_view(now) if self._game is not None else None,
         }
 
@@ -173,7 +191,7 @@ class Room:
         room_payload = self._room_payload(player_id)
         return {
             "room": room_payload,
-            "lobby": self.definition.lobby_view(self.settings) if self._game is None else None,
+            "lobby": self._lobby_payload(),
             "game": self._game.player_view(player_id, now) if self._game is not None else None,
         }
 
@@ -207,19 +225,29 @@ class RoomManager:
             raise RoomError("room_not_found", "Комната не найдена", 404)
         return room
 
-    def create_room(
+    def _resolve_game(
         self,
         game_id: str,
-        settings: Mapping[str, Any] | None = None,
-    ) -> Room:
+        settings: Mapping[str, Any] | None,
+    ) -> tuple[GameDefinition, Any]:
         definition = self.games.get(game_id)
         if definition is None:
             raise RoomError("game_not_found", "Игра не найдена", 404)
-
         try:
             validated_settings = definition.validate_settings(settings or {})
         except GameError as error:
             raise RoomError(error.code, error.message, error.status) from error
+        return definition, validated_settings
+
+    def create_room(
+        self,
+        game_id: str | None = None,
+        settings: Mapping[str, Any] | None = None,
+    ) -> Room:
+        definition: GameDefinition | None = None
+        validated_settings: Any = None
+        if game_id is not None:
+            definition, validated_settings = self._resolve_game(game_id, settings)
 
         code = self._new_code()
         room = Room(
@@ -403,13 +431,41 @@ class RoomManager:
             await self._broadcast(room, now)
         return changed
 
+    async def _configure_game(
+        self,
+        room: Room,
+        game_id: str,
+        settings: Mapping[str, Any],
+        now: float,
+    ) -> None:
+        if room.phase == "playing":
+            raise RoomError("game_in_progress", "Игра уже идёт", 409)
+        if room.game is not None:
+            raise RoomError("not_in_lobby", "Сначала вернитесь в лобби", 409)
+        definition, validated_settings = self._resolve_game(game_id, settings)
+        room.configure(definition, validated_settings)
+        if self._rooms.get(room.code) is room:
+            await self._broadcast(room, now)
+
+    async def _clear_game(self, room: Room, now: float) -> None:
+        if room.phase == "playing":
+            raise RoomError("game_in_progress", "Игра уже идёт", 409)
+        if room.game is None and room.definition is None:
+            return
+        room.clear_game()
+        if self._rooms.get(room.code) is room:
+            await self._broadcast(room, now)
+
     async def _start_game(self, room: Room, now: float) -> None:
         if room.game is not None:
             raise RoomError("already_started", "Игра уже началась", 409)
-        if len(room.players) < room.min_players:
+        if room.definition is None:
+            raise RoomError("no_game", "Сначала выберите игру", 409)
+        min_players = room.definition.min_players
+        if len(room.players) < min_players:
             raise RoomError(
                 "not_enough_players",
-                f"Для старта нужно минимум {_players_count_label(room.min_players)}",
+                f"Для старта нужно минимум {_players_count_label(min_players)}",
                 409,
             )
         participants = [Participant(id=player.id, name=player.name) for player in room.players]
@@ -478,7 +534,15 @@ class RoomManager:
             if message_type == "room.close":
                 await self._close_room(room)
                 return
-            if message_type == "room.start":
+            if message_type == "room.configure":
+                game_id = payload.get("game_id")
+                settings = payload.get("settings", {})
+                if not isinstance(game_id, str) or not game_id or not isinstance(settings, Mapping):
+                    raise RoomError("invalid_settings", "Некорректные данные запроса", 422)
+                await self._configure_game(room, game_id, settings, now)
+            elif message_type == "room.clear_game":
+                await self._clear_game(room, now)
+            elif message_type == "room.start":
                 await self._start_game(room, now)
             elif message_type == "room.play_again":
                 await self._play_again(room, now)

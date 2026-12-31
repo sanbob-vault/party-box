@@ -154,3 +154,85 @@ async def test_base_runs_any_game_through_contract(tmp_path: Path) -> None:
     await manager.tick(clock.value + 5)
     assert room.phase == "finished"
     assert host.last_state()["view"]["game"]["phase"] == "finished"
+
+
+class SecondFakeGame(FakeGame):
+    id = "second"
+    title = "Вторая"
+    description = "Вторая фейковая игра"
+
+    def lobby_view(self, settings: int) -> dict[str, Any]:
+        return {"title": "Вторая игра", "limit": settings}
+
+
+async def test_room_can_switch_games_without_losing_players(tmp_path: Path) -> None:
+    manager, clock = make_manager(
+        tmp_path,
+        games=GameRegistry([FakeGame(), SecondFakeGame()]),
+        codes=["ABCD"],
+        tokens=["host-token", "anna-token", "boris-token"],
+    )
+
+    room = manager.create_room()
+    host = FakeConnection()
+    host_conn = await manager.connect_host("ABCD", room.host_token, host.send, host.close)
+    await manager.join("ABCD", "Аня")
+    await manager.join("ABCD", "Борис")
+    assert host.last_state()["view"]["lobby"] is None
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "fake", "settings": {"limit": 4}},
+        clock.value,
+    )
+    assert host.last_state()["view"]["lobby"] == {"title": "Фейковая игра", "limit": 4}
+
+    await manager.handle_host_message(host_conn, {"type": "room.start"}, clock.value)
+    await manager.handle_host_message(host_conn, {"type": "game.finish"}, clock.value)
+    assert room.phase == "finished"
+
+    # После финала «сыграть ещё» оставляет ту же игру.
+    await manager.handle_host_message(host_conn, {"type": "room.play_again"}, clock.value)
+    assert room.phase == "lobby"
+    assert room.game_id == "fake"
+
+    # «Другая игра» очищает выбор, сохраняя игроков и код.
+    await manager.handle_host_message(host_conn, {"type": "room.clear_game"}, clock.value)
+    assert room.phase == "lobby"
+    assert room.game_id is None
+    assert [player.name for player in room.players] == ["Аня", "Борис"]
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "second", "settings": {"limit": 2}},
+        clock.value,
+    )
+    assert host.last_state()["view"]["lobby"] == {"title": "Вторая игра", "limit": 2}
+    assert host.last_state()["view"]["room"]["game_id"] == "second"
+
+
+async def test_configure_and_clear_are_blocked_while_playing(tmp_path: Path) -> None:
+    manager, clock = make_manager(
+        tmp_path,
+        games=GameRegistry([FakeGame(), SecondFakeGame()]),
+        codes=["ABCD"],
+        tokens=["host-token", "anna-token", "boris-token"],
+    )
+    room = manager.create_room("fake", {"limit": 3})
+    host = FakeConnection()
+    host_conn = await manager.connect_host("ABCD", room.host_token, host.send, host.close)
+    await manager.join("ABCD", "Аня")
+    await manager.join("ABCD", "Борис")
+    await manager.handle_host_message(host_conn, {"type": "room.start"}, clock.value)
+    assert room.phase == "playing"
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "second", "settings": {}},
+        clock.value,
+    )
+    assert host.errors()[-1] == "Игра уже идёт"
+    await manager.handle_host_message(host_conn, {"type": "room.clear_game"}, clock.value)
+    assert host.errors()[-1] == "Игра уже идёт"
+    assert room.game_id == "fake"
+    assert room.phase == "playing"

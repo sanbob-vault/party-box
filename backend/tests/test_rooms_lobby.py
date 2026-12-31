@@ -322,3 +322,75 @@ async def test_tick_without_game_does_nothing(tmp_path: Path) -> None:
     await manager.tick(clock.value + 1000)
 
     assert len(host.messages) == 1
+
+
+async def test_universal_room_configure_clear_and_errors(tmp_path: Path) -> None:
+    write_pack(tmp_path, title="Набор")
+    manager, clock = make_manager(
+        tmp_path,
+        codes=["ABCD"],
+        tokens=["host-token", "player-token"],
+    )
+    room = manager.create_room()
+    assert room.phase == "lobby"
+    assert room.game_id is None
+    assert room.min_players is None
+
+    host = FakeConnection()
+    host_conn = await manager.connect_host("ABCD", room.host_token, host.send, host.close)
+    assert host.last_state()["view"] == {
+        "room": {
+            "code": "ABCD",
+            "game_id": None,
+            "phase": "lobby",
+            "min_players": None,
+            "players": [],
+        },
+        "lobby": None,
+        "game": None,
+    }
+
+    _, anna = await manager.join("ABCD", "Аня")
+    assert anna.name == "Аня"
+
+    # Без выбранной игры старт невозможен.
+    await manager.handle_host_message(host_conn, {"type": "room.start"}, clock.value)
+    assert host.errors() == ["Сначала выберите игру"]
+    assert room.phase == "lobby"
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "quiz", "settings": {"pack_id": "test"}},
+        clock.value,
+    )
+    assert room.game_id == "quiz"
+    assert host.last_state()["view"]["lobby"]["title"] == "Набор"
+    assert host.last_state()["view"]["room"]["min_players"] == 2
+
+    # Ошибка настроек не сбрасывает уже выбранную игру.
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "quiz", "settings": {"pack_id": "nope"}},
+        clock.value,
+    )
+    assert host.errors()[-1] == "Набор не найден или содержит ошибки"
+    assert room.game_id == "quiz"
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "nope", "settings": {}},
+        clock.value,
+    )
+    assert host.errors()[-1] == "Игра не найдена"
+
+    await manager.handle_host_message(host_conn, {"type": "room.clear_game"}, clock.value)
+    assert room.game_id is None
+    assert host.last_state()["view"]["lobby"] is None
+    assert [player["name"] for player in host.last_state()["view"]["room"]["players"]] == ["Аня"]
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": 42, "settings": {}},
+        clock.value,
+    )
+    assert host.errors()[-1] == "Некорректные данные запроса"
