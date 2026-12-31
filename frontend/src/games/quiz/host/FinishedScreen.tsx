@@ -1,3 +1,4 @@
+import { Confetti } from '../../../base/decor/Confetti';
 import { withPlural } from '../../../base/format';
 import type { FinishedView } from '../types';
 
@@ -27,6 +28,7 @@ export function FinishedScreen({
 
   return (
     <section class="finished" aria-label="Итоги партии">
+      <Confetti count={150} />
       <div class="finished-head">
         <p class="eyebrow">{view.title} · Партия окончена</p>
         <h1 class="finished-title">Финал</h1>

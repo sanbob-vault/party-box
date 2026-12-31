@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
+import { Confetti } from '../../../base/decor/Confetti';
 import { optionLetter, withPlural } from '../../../base/format';
 import { RoundProgress } from '../components/RoundProgress';
 import { TimerNumber } from '../components/Timer';
@@ -296,6 +297,7 @@ export function FinishedScreen({ view, playerId }: FinishedScreenProps) {
 
   return (
     <section class="play-screen play-finished" aria-label="Финал">
+      {iWon ? <Confetti count={90} /> : null}
       <div class="play-heading play-heading-center">
         <p class="eyebrow">{view.title} · Партия окончена</p>
         <h1 class="play-title play-title-big">Финал</h1>

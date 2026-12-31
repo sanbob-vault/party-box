@@ -44,8 +44,8 @@ export function HostLanding({
   };
 
   return (
-    <section class="setup">
-      <div class="setup-intro">
+    <section class="setup setup-landing">
+      <div class="landing-head">
         <p class="eyebrow">Локальные игры для компании</p>
         <h1 class="hero-title">
           Вечер в <em>одной комнате</em>
@@ -54,39 +54,14 @@ export function HostLanding({
           Компьютер показывает общий экран, телефоны превращаются в пульты. Создайте комнату и
           выберите игру — после финала можно сразу запустить следующую с теми же игроками.
         </p>
-        <ol class="setup-steps">
-          <li>
-            <span class="step-num">01</span>
-            <span>
-              <strong>Создайте комнату.</strong> Игроки подключаются по коду и ссылке.
-            </span>
-          </li>
-          <li>
-            <span class="step-num">02</span>
-            <span>
-              <strong>Выберите игру.</strong> Настройте партию прямо в лобби.
-            </span>
-          </li>
-          <li>
-            <span class="step-num">03</span>
-            <span>
-              <strong>Играйте и меняйте игру.</strong> Игроки и код комнаты остаются на месте.
-            </span>
-          </li>
-        </ol>
       </div>
 
-      <div class="panel setup-panel">
+      <div class="panel setup-panel landing-panel">
         {notice ? (
           <div class="warn-panel" role="status">
             {notice}
           </div>
         ) : null}
-
-        <div>
-          <p class="eyebrow">Новая комната</p>
-          <h2 class="form-title">Начать вечер</h2>
-        </div>
 
         {gamesLoading ? (
           <p class="loading-line" role="status">

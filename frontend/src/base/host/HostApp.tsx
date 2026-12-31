@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
+import { Garland } from '../decor/Garland';
 import type { GameModule } from '../gameModule';
 import { useGameCatalog } from '../useGameCatalog';
 import { useRoomSocket } from '../useRoomSocket';
@@ -305,6 +306,7 @@ export function HostApp({ games }: { games: GameModule[] }) {
 
   return (
     <div class="page">
+      <Garland />
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />

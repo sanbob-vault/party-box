@@ -20,6 +20,40 @@ async function assertNoHorizontalOverflow(page: Page) {
   ).toBeLessThanOrEqual(metrics.clientWidth);
 }
 
+/**
+ * Страница не должна прокручиваться целиком: контент либо помещается,
+ * либо прокручивается только внутренняя область экрана.
+ */
+async function assertNoVerticalScroll(page: Page) {
+  const metrics = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const body = document.body;
+    const pageEl = document.querySelector<HTMLElement>('.page');
+    return {
+      docScroll: doc.scrollHeight,
+      docClient: doc.clientHeight,
+      bodyScroll: body.scrollHeight,
+      bodyClient: body.clientHeight,
+      pageScroll: pageEl?.scrollHeight ?? 0,
+      pageClient: pageEl?.clientHeight ?? 0,
+    };
+  });
+  expect(
+    metrics.docScroll,
+    `вертикальная прокрутка документа на ${page.url()}: ${metrics.docScroll} > ${metrics.docClient}`,
+  ).toBeLessThanOrEqual(metrics.docClient);
+  expect(
+    metrics.bodyScroll,
+    `вертикальная прокрутка body на ${page.url()}: ${metrics.bodyScroll} > ${metrics.bodyClient}`,
+  ).toBeLessThanOrEqual(metrics.bodyClient);
+  if (metrics.pageClient > 0) {
+    expect(
+      metrics.pageScroll,
+      `вертикальная прокрутка .page на ${page.url()}: ${metrics.pageScroll} > ${metrics.pageClient}`,
+    ).toBeLessThanOrEqual(metrics.pageClient);
+  }
+}
+
 async function openHost(browser: Browser): Promise<PlayerSession> {
   const context = await browser.newContext({ viewport: HOST_VIEWPORT, locale: 'ru-RU' });
   const page = await context.newPage();
@@ -59,6 +93,7 @@ test('ведущий и два игрока проходят партию, пе�
     await host.goto('/host');
     await expect(host.getByRole('button', { name: 'Создать комнату' })).toBeVisible();
     await expect(host.locator('.landing-games')).toContainText('Квиз');
+    await assertNoVerticalScroll(host);
     await host.getByRole('button', { name: 'Создать комнату' }).click();
     await expect(host.locator('.room-code')).toBeVisible();
 
@@ -74,6 +109,7 @@ test('ведущий и два игрока проходят партию, пе�
     expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(invite);
     await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
     await assertNoHorizontalOverflow(host);
+    await assertNoVerticalScroll(host);
 
     // Ссылка из лобби сразу подставляет код комнаты.
     const linkSession = await openPlayer(browser);
@@ -86,11 +122,14 @@ test('ведущий и два игрока проходят партию, пе�
 
     // Игрок может войти в комнату, пока ведущий ещё выбирает игру.
     await alice.goto('/play');
+    await expect(alice.getByRole('button', { name: 'Войти в комнату' })).toBeVisible();
+    await assertNoVerticalScroll(alice);
     await alice.locator('.join-code-input').fill('ZZZZ');
     await alice.locator('.join-name-input').fill('Аня');
     await alice.getByRole('button', { name: 'Войти в комнату' }).click();
     await expect(alice.getByRole('alert')).toContainText('Комната не найдена');
     await assertNoHorizontalOverflow(alice);
+    await assertNoVerticalScroll(alice);
 
     await alice.locator('.join-code-input').fill(code.toLowerCase());
     await alice.getByRole('button', { name: 'Войти в комнату' }).click();
@@ -100,6 +139,7 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(
       alice.getByText('Ведущий выбирает игру. Как только выберет, здесь появится описание.'),
     ).toBeVisible();
+    await assertNoVerticalScroll(alice);
 
     // --- Настройка квиза в лобби ---
     await expect(host.locator('.game-card')).toHaveCount(1);
@@ -109,6 +149,7 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(host.locator('.issues-panel')).toContainText(
       'answer должен совпадать с одним из вариантов',
     );
+    await assertNoVerticalScroll(host);
 
     await host.locator('.pack-card').filter({ hasText: 'Тестовый квиз' }).click();
     const roundsInput = host.locator('.setup-fields input[type="number"]').nth(0);
@@ -134,6 +175,8 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(alice.locator('.play-title')).toHaveText('Тестовый квиз');
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
 
     await boris.goto('/play');
     await boris.locator('.join-code-input').fill(code);
@@ -151,6 +194,8 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(alice.locator('.play-player-name')).toHaveText(['Аня', 'Борис']);
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
 
     // --- Вопрос 1: старт, отказ опоздавшему, ответ и перезагрузки ---
     await host.getByRole('button', { name: 'Начать игру' }).click();
@@ -172,6 +217,9 @@ test('ведущий и два игрока проходят партию, пе�
       await expect(player.getByText('Париж — столица Франции.')).toHaveCount(0);
       await expect(player.getByText('Какая планета самая большая в Солнечной системе?')).toHaveCount(0);
     }
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     const lateSession = await openPlayer(browser);
     try {
@@ -223,6 +271,8 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(alice.locator('.play-answer').nth(1)).toBeDisabled();
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
 
     // --- Вскрытие вопроса 1 ---
     await answerButton(boris, 'Лондон').click();
@@ -257,6 +307,9 @@ test('ведущий и два игрока проходят партию, пе�
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     // --- Вопрос 2: ведущий листает, затем работает таймер вскрытия ---
     await host.getByRole('button', { name: 'Следующий вопрос' }).click();
@@ -268,6 +321,9 @@ test('ведущий и два игрока проходят партию, пе�
       await expect(page.locator('.result-banner')).toHaveCount(0);
     }
     await expect(host.locator('.answered-text')).toContainText('0');
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     await answerButton(alice, 'Юпитер').click();
     await expect(alice.locator('.play-answer.is-accepted')).toContainText('Юпитер');
@@ -302,6 +358,9 @@ test('ведущий и два игрока проходят партию, пе�
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     // --- Сыграть ещё раз: та же игра и те же игроки ---
     await host.getByRole('button', { name: 'Сыграть ещё' }).click();
@@ -318,6 +377,7 @@ test('ведущий и два игрока проходят партию, пе�
     await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
     await expect(host.locator('.room-code')).toHaveText(code);
     await expect(host.locator('.setup-intro .eyebrow')).toContainText('2 игрока');
+    await assertNoVerticalScroll(host);
     for (const page of [alice, boris]) {
       await expect(page.getByRole('heading', { name: 'Игра ещё не выбрана' })).toBeVisible();
     }
@@ -347,9 +407,11 @@ test('ведущий и два игрока проходят партию, пе�
       host.once('dialog', (dialog) => dialog.accept());
       await host.getByRole('button', { name: 'Закрыть комнату' }).click();
       await expect(host.getByRole('heading', { name: 'Комната закрыта' })).toBeVisible();
+      await assertNoVerticalScroll(host);
       for (const page of [alice, boris, vikaSession.page]) {
         await expect(page.getByRole('heading', { name: 'Комната закрыта' })).toBeVisible();
         await expect(page.getByText('Ведущий закрыл комнату. Спасибо за игру!')).toBeVisible();
+        await assertNoVerticalScroll(page);
       }
 
       await host.getByRole('button', { name: 'Создать новую комнату' }).click();
@@ -385,6 +447,7 @@ test('длинные тексты и шесть вариантов не лома
     await expect(host.locator('.room-code')).toBeVisible();
     const code = (await host.locator('.room-code').innerText()).trim();
     await assertNoHorizontalOverflow(host);
+    await assertNoVerticalScroll(host);
 
     await host.locator('.game-card').filter({ hasText: 'Квиз' }).click();
     await host
@@ -394,6 +457,7 @@ test('длинные тексты и шесть вариантов не лома
     const roundsInput = host.locator('.setup-fields input[type="number"]').nth(0);
     await expect(roundsInput).toHaveValue('1');
     await assertNoHorizontalOverflow(host);
+    await assertNoVerticalScroll(host);
 
     await host.getByRole('button', { name: 'Показать игрокам' }).click();
     await expect(host.locator('.lobby-title')).toHaveText(
@@ -401,12 +465,15 @@ test('длинные тексты и шесть вариантов не лома
     );
     await expect(host.locator('.room-code')).toHaveText(code);
     await assertNoHorizontalOverflow(host);
+    await assertNoVerticalScroll(host);
 
     await joinPlayer(alice, code, 'Александра Оченьдлинная');
     await joinPlayer(boris, code, 'Борис');
     await expect(host.locator('.player-chip')).toHaveCount(2);
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
 
     await host.getByRole('button', { name: 'Начать игру' }).click();
     await expect(host.getByText('Вопрос 1 из 1')).toBeVisible();
@@ -423,6 +490,9 @@ test('длинные тексты и шесть вариантов не лома
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     await alice.locator('.play-answer').first().click();
     await expect(alice.locator('.play-answer.is-accepted')).toBeVisible();
@@ -440,12 +510,18 @@ test('длинные тексты и шесть вариантов не лома
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     await expect(host.getByRole('heading', { name: 'Финал' })).toBeVisible({ timeout: 9_000 });
     await expect(alice.getByRole('heading', { name: 'Финал' })).toBeVisible();
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+    await assertNoVerticalScroll(host);
+    await assertNoVerticalScroll(alice);
+    await assertNoVerticalScroll(boris);
 
     // «Выбрать другую игру» из финала возвращает к выбору с теми же игроками.
     await host.getByRole('button', { name: 'Выбрать другую игру' }).click();
@@ -455,6 +531,7 @@ test('длинные тексты и шесть вариантов не лома
       await expect(page.getByRole('heading', { name: 'Игра ещё не выбрана' })).toBeVisible();
     }
     await assertNoHorizontalOverflow(host);
+    await assertNoVerticalScroll(host);
   } finally {
     await hostSession.context.close();
     await aliceSession.context.close();
@@ -499,6 +576,7 @@ test('устаревшие сохранённые сессии возвраща�
       .poll(() => player.evaluate(() => localStorage.getItem('quiz.player.v1')))
       .toBeNull();
     await assertNoHorizontalOverflow(player);
+    await assertNoVerticalScroll(player);
   } finally {
     await hostContext.close();
     await playerContext.close();

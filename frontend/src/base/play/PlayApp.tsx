@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
+import { Garland } from '../decor/Garland';
 import type { GameModule } from '../gameModule';
 import { normalizeRoomCodeInput } from '../format';
 import { useRoomSocket } from '../useRoomSocket';
@@ -212,6 +213,7 @@ export function PlayApp({ games }: { games: GameModule[] }) {
 
   return (
     <div class="page play-page">
+      <Garland />
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />

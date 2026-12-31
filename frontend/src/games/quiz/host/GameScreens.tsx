@@ -1,6 +1,6 @@
 import { optionLetter, withPlural } from '../../../base/format';
 import { RoundProgress } from '../components/RoundProgress';
-import { TimerNumber } from '../components/Timer';
+import { TimerRing } from '../components/Timer';
 import type { QuestionView, RevealView } from '../types';
 
 interface ScreenBaseProps {
@@ -42,10 +42,7 @@ function RoundHead({ round, total, remainingMs, revision, urgentAt }: RoundHeadP
         </p>
         <RoundProgress round={round} total={total} />
       </div>
-      <div class="timer">
-        <TimerNumber remainingMs={remainingMs} syncKey={revision} urgentAt={urgentAt} />
-        <span class="timer-unit">сек</span>
-      </div>
+      <TimerRing remainingMs={remainingMs} syncKey={revision} urgentAt={urgentAt} />
     </div>
   );
 }
@@ -64,7 +61,7 @@ export function QuestionScreen({
       : 0;
 
   return (
-    <section class="game" aria-label="Вопрос">
+    <section class="game game-question" aria-label="Вопрос">
       <RoundHead
         round={view.round}
         total={view.rounds_total}
@@ -138,7 +135,7 @@ export function RevealScreen({
   const nextLabel = view.round < view.rounds_total ? 'Следующий вопрос' : 'К финалу';
 
   return (
-    <section class="game" aria-label="Правильный ответ">
+    <section class="game game-reveal" aria-label="Правильный ответ">
       <RoundHead
         round={view.round}
         total={view.rounds_total}

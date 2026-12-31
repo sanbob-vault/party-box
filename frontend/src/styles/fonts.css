@@ -1,0 +1,27 @@
+/* Локальные шрифты (кириллица + латиница) — интернет во время игры не нужен. */
+
+/* Playfair Display — заголовки */
+@import '@fontsource/playfair-display/cyrillic-600.css';
+@import '@fontsource/playfair-display/cyrillic-700.css';
+@import '@fontsource/playfair-display/cyrillic-600-italic.css';
+@import '@fontsource/playfair-display/cyrillic-700-italic.css';
+@import '@fontsource/playfair-display/latin-600.css';
+@import '@fontsource/playfair-display/latin-700.css';
+@import '@fontsource/playfair-display/latin-600-italic.css';
+@import '@fontsource/playfair-display/latin-700-italic.css';
+
+/* Manrope — интерфейс */
+@import '@fontsource/manrope/cyrillic-400.css';
+@import '@fontsource/manrope/cyrillic-600.css';
+@import '@fontsource/manrope/cyrillic-700.css';
+@import '@fontsource/manrope/cyrillic-800.css';
+@import '@fontsource/manrope/latin-400.css';
+@import '@fontsource/manrope/latin-600.css';
+@import '@fontsource/manrope/latin-700.css';
+@import '@fontsource/manrope/latin-800.css';
+
+/* JetBrains Mono — коды комнат, таймер, счёт */
+@import '@fontsource/jetbrains-mono/cyrillic-600.css';
+@import '@fontsource/jetbrains-mono/cyrillic-700.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
