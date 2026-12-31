@@ -140,7 +140,7 @@ def create_app(
     async def _serve_websocket(
         websocket: WebSocket,
         *,
-        role: str,
+        handler: Callable[[Connection, dict[str, Any], float], Awaitable[None]],
         code: str,
         token: str,
         connect: Callable[[str, str, Any, Any], Awaitable[Connection]],
@@ -159,7 +159,6 @@ def create_app(
                 await websocket.close(code=4401)
             return
 
-        handler = manager.handle_host_message if role == "host" else manager.handle_player_message
         try:
             while not connection.closed:
                 message = await websocket.receive()
@@ -196,7 +195,7 @@ def create_app(
     async def ws_host(websocket: WebSocket, code: str, token: str = "") -> None:
         await _serve_websocket(
             websocket,
-            role="host",
+            handler=manager.handle_host_message,
             code=code,
             token=token,
             connect=manager.connect_host,
@@ -206,7 +205,7 @@ def create_app(
     async def ws_player(websocket: WebSocket, code: str, token: str = "") -> None:
         await _serve_websocket(
             websocket,
-            role="player",
+            handler=manager.handle_player_message,
             code=code,
             token=token,
             connect=manager.connect_player,

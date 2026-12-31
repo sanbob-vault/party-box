@@ -37,6 +37,10 @@ class RoomError(Exception):
         self.message = message
         self.status = status
 
+    @classmethod
+    def from_game(cls, error: GameError) -> RoomError:
+        return cls(error.code, error.message, error.status)
+
 
 @dataclass(frozen=True)
 class Player:
@@ -148,6 +152,9 @@ class Room:
         self.definition = None
         self.settings = None
 
+    def reset_game(self) -> None:
+        self._game = None
+
     def start_game(
         self,
         participants: Sequence[Participant],
@@ -236,7 +243,7 @@ class RoomManager:
         try:
             validated_settings = definition.validate_settings(settings or {})
         except GameError as error:
-            raise RoomError(error.code, error.message, error.status) from error
+            raise RoomError.from_game(error) from error
         return definition, validated_settings
 
     def create_room(
@@ -402,6 +409,8 @@ class RoomManager:
         await self._send_raw(connection, {"type": "error", "message": message})
 
     async def _broadcast(self, room: Room, now: float) -> None:
+        if self._rooms.get(room.code) is not room:
+            return
         room.revision += 1
         host_view = room.host_view(now)
         player_views: dict[str, dict[str, Any]] = {}
@@ -427,7 +436,7 @@ class RoomManager:
         if game is None or game.next_deadline is None:
             return False
         changed = game.sync(now)
-        if changed and self._rooms.get(room.code) is room:
+        if changed:
             await self._broadcast(room, now)
         return changed
 
@@ -452,8 +461,7 @@ class RoomManager:
         now: float,
     ) -> None:
         self.configure_room(room, game_id, settings)
-        if self._rooms.get(room.code) is room:
-            await self._broadcast(room, now)
+        await self._broadcast(room, now)
 
     async def _clear_game(self, room: Room, now: float) -> None:
         if room.phase == "playing":
@@ -461,8 +469,7 @@ class RoomManager:
         if room.game is None and room.definition is None:
             return
         room.clear_game()
-        if self._rooms.get(room.code) is room:
-            await self._broadcast(room, now)
+        await self._broadcast(room, now)
 
     async def _start_game(self, room: Room, now: float) -> None:
         if room.game is not None:
@@ -480,7 +487,7 @@ class RoomManager:
         try:
             room.start_game(participants, self._rng_factory(), now)
         except GameError as error:
-            raise RoomError(error.code, error.message, error.status) from error
+            raise RoomError.from_game(error) from error
         await self._broadcast(room, now)
 
     async def _host_game_command(
@@ -498,9 +505,8 @@ class RoomManager:
         try:
             game.host_command(action, payload, now)
         except GameError as error:
-            raise RoomError(error.code, error.message, error.status) from error
-        if self._rooms.get(room.code) is room:
-            await self._broadcast(room, now)
+            raise RoomError.from_game(error) from error
+        await self._broadcast(room, now)
 
     async def _player_game_command(
         self,
@@ -513,13 +519,11 @@ class RoomManager:
         game = room.game
         if game is None:
             raise RoomError("not_playing", "Игра ещё не началась", 409)
-        await self._sync_room(room, now)
         try:
             game.player_command(player_id, action, payload, now)
         except GameError as error:
-            raise RoomError(error.code, error.message, error.status) from error
-        if self._rooms.get(room.code) is room:
-            await self._broadcast(room, now)
+            raise RoomError.from_game(error) from error
+        await self._broadcast(room, now)
 
     async def _play_again(self, room: Room, now: float) -> None:
         if room.phase != "finished":
@@ -528,7 +532,7 @@ class RoomManager:
                 "Сыграть ещё раз можно только после окончания партии",
                 409,
             )
-        room._game = None
+        room.reset_game()
         await self._broadcast(room, now)
 
     async def handle_host_message(
@@ -614,7 +618,7 @@ class RoomManager:
             game = room.game
             if game is None or game.next_deadline is None or now < game.next_deadline:
                 continue
-            if game.sync(now) and self._rooms.get(room.code) is room:
+            if game.sync(now):
                 await self._broadcast(room, now)
 
     def active_room_codes(self) -> list[str]:

@@ -276,11 +276,28 @@ class QuizGame:
     def _leaderboard_payload(self) -> list[dict[str, object]]:
         return [entry.as_dict() for entry in self.leaderboard()]
 
-    def _player_name(self, player_id: str) -> str:
-        for player in self.players:
-            if player.id == player_id:
-                return player.name
-        raise GameError("unknown_player", "Игрок не участвует в этой партии")
+    def _round_payload(self, now: float) -> dict[str, Any]:
+        current = self.current_round
+        return {
+            "title": self.title,
+            "phase": self.phase,
+            "round": self.current_index + 1,
+            "rounds_total": len(self.rounds),
+            "prompt": current.prompt,
+            "options": list(current.options),
+            "remaining_ms": self.remaining_ms(now),
+            "answered_count": len(self.answers),
+            "players_count": len(self.players),
+        }
+
+    def _reveal_payload(self) -> dict[str, Any]:
+        current = self.current_round
+        return {
+            "correct_index": current.correct_index,
+            "note": current.note,
+            "counts": self._counts(),
+            "leaderboard": self._leaderboard_payload(),
+        }
 
     def host_view(self, now: float) -> dict[str, Any]:
         """Снимок состояния для ведущего. Не содержит ответов до вскрытия."""
@@ -291,32 +308,15 @@ class QuizGame:
                 "leaderboard": self._leaderboard_payload(),
             }
 
-        current = self.current_round
-        base: dict[str, Any] = {
-            "title": self.title,
-            "phase": self.phase,
-            "round": self.current_index + 1,
-            "rounds_total": len(self.rounds),
-            "prompt": current.prompt,
-            "options": list(current.options),
-            "remaining_ms": self.remaining_ms(now),
-            "answered_count": len(self.answers),
-            "players_count": len(self.players),
-        }
+        base = self._round_payload(now)
         if self.phase == "reveal":
-            base.update(
-                {
-                    "correct_index": current.correct_index,
-                    "note": current.note,
-                    "counts": self._counts(),
-                    "leaderboard": self._leaderboard_payload(),
-                }
-            )
+            base.update(self._reveal_payload())
         return base
 
     def player_view(self, player_id: str, now: float) -> dict[str, Any]:
         """Снимок состояния для одного игрока."""
-        self._player_name(player_id)
+        if player_id not in self._scores:
+            raise GameError("unknown_player", "Игрок не участвует в этой партии")
 
         if self.phase == "finished":
             return {
@@ -326,29 +326,10 @@ class QuizGame:
                 "your_score": self._scores[player_id],
             }
 
-        current = self.current_round
         your_answer = self.answers.get(player_id)
-        base: dict[str, Any] = {
-            "title": self.title,
-            "phase": self.phase,
-            "round": self.current_index + 1,
-            "rounds_total": len(self.rounds),
-            "prompt": current.prompt,
-            "options": list(current.options),
-            "remaining_ms": self.remaining_ms(now),
-            "your_answer": your_answer,
-            "answered_count": len(self.answers),
-            "players_count": len(self.players),
-        }
+        base: dict[str, Any] = {**self._round_payload(now), "your_answer": your_answer}
         if self.phase == "reveal":
-            base.update(
-                {
-                    "correct_index": current.correct_index,
-                    "note": current.note,
-                    "counts": self._counts(),
-                    "was_correct": your_answer == current.correct_index,
-                    "your_score": self._scores[player_id],
-                    "leaderboard": self._leaderboard_payload(),
-                }
-            )
+            base.update(self._reveal_payload())
+            base["was_correct"] = your_answer == self.current_round.correct_index
+            base["your_score"] = self._scores[player_id]
         return base
