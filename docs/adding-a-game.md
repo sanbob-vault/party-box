@@ -107,11 +107,15 @@ def build_game_plugins(materials_dir: Path) -> list[GamePlugin]:
   `lobby_view`. `HostLobby` дополнительно получает `{ disabled, pending, onStart,
   onChangeGame, onClose }`. База не диктует вёрстку и стили лобби: игра сама решает,
   где разместить код комнаты, ссылку, игроков и кнопки;
-- `HostGame` — экран ведущего во время партии. `game` — снимок `host_view`,
-  `onGameAction(action)` отправит `game.<action>`, `onRoomAction` принимает
-  `'play_again' | 'change_game' | 'close'`;
-- `PlayerGame` — экран игрока. `game` — снимок `player_view`,
-  `onGameAction(action, payload?)` отправит `game.<action>` с полями `payload`.
+- `HostGame` — экран ведущего во время партии. Получает `{ game, revision,
+  disabled, pending, onGameAction, onRoomAction }`: `game` — снимок `host_view`,
+  `revision` — ревизия состояния, `onGameAction(action)` отправит `game.<action>`,
+  `onRoomAction` принимает `'play_again' | 'change_game' | 'close'`;
+- `PlayerGame` — экран игрока. Получает `{ game, revision, playerId, disabled,
+  errorId, onGameAction }`: `game` — снимок `player_view`, `playerId` — id игрока,
+  `errorId` — идентификатор последней ошибки сервера (`0`, если ошибок не было),
+  `onGameAction(action, payload?)` отправит `game.<action>` с полями `payload` и
+  вернёт `true`, если сообщение удалось отправить.
 
 Пока идёт команда или пропала связь, `disabled` равен `true`; `pending` содержит
 тип текущей комнатной команды (например, `room.play_again`), если нужно показать
@@ -158,17 +162,7 @@ export const gameModules: GameModule[] = [quizGameModule, myGameModule];
 5. Обновите `materials/.gitignore`, если в `materials/<id>/` должен попасть в
    репозиторий демо-набор.
 
-## Проверка
-
-```bash
-uv run --project backend ruff format --check backend
-uv run --project backend ruff check backend
-uv run --project backend pytest backend
-
-npm --prefix frontend run typecheck
-npm --prefix frontend run build
-npm --prefix frontend run e2e
-```
+Проверки описаны в разделе «Проверки» в `README.md`.
 
 Игра появится в списке выбора в лобби автоматически, если её `id` есть и на
 бэкенде, и во фронтенде. Если модуль интерфейса не найден, карточка игры будет
