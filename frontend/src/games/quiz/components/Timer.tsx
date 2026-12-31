@@ -1,4 +1,4 @@
-import { secondsLeft, useCountdown } from './useCountdown';
+import { secondsLeft, useCountdown } from '../../../base/useCountdown';
 
 interface TimerNumberProps {
   remainingMs: number;

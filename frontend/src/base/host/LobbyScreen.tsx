@@ -3,6 +3,7 @@ import type { ComponentType } from 'preact';
 import { isLocalhost, inviteUrl, withPlural } from '../format';
 import { InviteLink } from '../InviteLink';
 import type { LobbyDetailsProps } from '../gameModule';
+import { PlayerAvatar } from '../PlayerAvatar';
 import type { RoomView } from '../types';
 
 interface LobbyScreenProps {
@@ -12,13 +13,6 @@ interface LobbyScreenProps {
   pending: string | null;
   onCommand: (type: string) => void;
   onClose: () => void;
-}
-
-const AVATAR_COLORS = ['#f4b860', '#86b6de', '#82d3aa', '#e8a0b3', '#c9abe9', '#ecd07c'];
-
-function initial(name: string): string {
-  const chars = Array.from(name.trim());
-  return chars.length > 0 ? chars[0].toUpperCase() : '?';
 }
 
 export function LobbyScreen({
@@ -84,13 +78,7 @@ export function LobbyScreen({
             <ul class="player-list" aria-label="Подключившиеся игроки">
               {room.players.map((player, index) => (
                 <li class="player-chip" key={player.id}>
-                  <span
-                    class="player-avatar"
-                    aria-hidden="true"
-                    style={{ background: AVATAR_COLORS[index % AVATAR_COLORS.length] }}
-                  >
-                    {initial(player.name)}
-                  </span>
+                  <PlayerAvatar name={player.name} index={index} class="player-avatar" />
                   <span class="player-name">{player.name}</span>
                 </li>
               ))}

@@ -2,14 +2,8 @@ import type { ComponentType } from 'preact';
 
 import { withPlural } from '../format';
 import type { LobbyDetailsProps } from '../gameModule';
+import { PlayerAvatar } from '../PlayerAvatar';
 import type { RoomView } from '../types';
-
-const AVATAR_COLORS = ['#f4b860', '#86b6de', '#82d3aa', '#e8a0b3', '#c9abe9', '#ecd07c'];
-
-function initial(name: string): string {
-  const chars = Array.from(name.trim());
-  return chars.length > 0 ? chars[0].toUpperCase() : '?';
-}
 
 interface LobbyScreenProps {
   view: RoomView;
@@ -55,13 +49,7 @@ export function LobbyScreen({ view, LobbyDetails }: LobbyScreenProps) {
             const isYou = you !== undefined && player.id === you.id;
             return (
               <li class={`play-player${isYou ? ' is-you' : ''}`} key={player.id}>
-                <span
-                  class="play-avatar"
-                  aria-hidden="true"
-                  style={{ background: AVATAR_COLORS[index % AVATAR_COLORS.length] }}
-                >
-                  {initial(player.name)}
-                </span>
+                <PlayerAvatar name={player.name} index={index} class="play-avatar" />
                 <span class="play-player-name">{player.name}</span>
                 {isYou ? <span class="you-tag">вы</span> : null}
               </li>

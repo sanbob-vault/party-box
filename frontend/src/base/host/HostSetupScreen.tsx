@@ -149,7 +149,7 @@ export function HostSetupScreen({
             ) : null}
 
             {!loading && !error && games.length === 0 ? (
-              <div class="empty-packs">
+              <div class="empty-note">
                 Сервер не сообщил ни об одной игре. Добавьте игру в реестр и обновите страницу.
               </div>
             ) : null}

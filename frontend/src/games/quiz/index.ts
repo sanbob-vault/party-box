@@ -1,3 +1,6 @@
+import './styles/host.css';
+import './styles/play.css';
+
 import type { GameModule } from '../../base/gameModule';
 import { QUIZ_GAME_ID } from './constants';
 import { QuizSettings } from './host/Settings';
