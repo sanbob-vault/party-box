@@ -239,7 +239,7 @@ def test_repository_demo_pack_is_valid_and_large_enough() -> None:
     catalog = load_catalog(packs_dir)
 
     assert catalog.issues == ()
-    demo = next(pack for pack in catalog.packs if pack.id == "kto-eto-skazal")
+    demo = next(pack for pack in catalog.packs if pack.id == "demo")
     assert demo.question_count >= 8
 
 
