@@ -6,7 +6,7 @@ import { normalizeRoomCodeInput } from '../format';
 import { useRoomSocket } from '../useRoomSocket';
 import { JoinScreen } from './JoinScreen';
 import type { PlayerSession } from './JoinScreen';
-import { LobbyScreen } from './LobbyScreen';
+import { WaitingLobby } from './WaitingLobby';
 
 const PLAYER_SESSION_KEY = 'party.player.v1';
 // Старый ключ читаем и удаляем, чтобы вход в комнату пережил обновление.
@@ -178,7 +178,7 @@ export function PlayApp({ games }: { games: GameModule[] }) {
       </div>
     );
   } else if (view.room.phase === 'lobby' && view.room.game_id === null) {
-    content = <LobbyScreen view={view} LobbyDetails={null} />;
+    content = <WaitingLobby room={view.room} />;
   } else if (!gameModule) {
     content = (
       <div class="play-center">
@@ -196,7 +196,7 @@ export function PlayApp({ games }: { games: GameModule[] }) {
       </div>
     );
   } else if (view.room.phase === 'lobby') {
-    content = <LobbyScreen view={view} LobbyDetails={gameModule.PlayerLobby} />;
+    content = <gameModule.PlayerLobby room={view.room} lobby={view.lobby} />;
   } else {
     content = (
       <gameModule.PlayerGame

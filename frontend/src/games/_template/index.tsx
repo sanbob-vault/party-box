@@ -5,9 +5,15 @@ import type {
   GameModule,
   GameSettingsProps,
   HostGameProps,
-  LobbyDetailsProps,
+  HostLobbyProps,
   PlayerGameProps,
+  PlayerLobbyProps,
 } from '../../base/gameModule';
+import { HostLobbyControls } from '../../base/lobby/HostLobbyControls';
+import { LobbyWaitingLine } from '../../base/lobby/LobbyWaitingLine';
+import { LocalhostNotice } from '../../base/lobby/LocalhostNotice';
+import { PlayersPanel } from '../../base/lobby/PlayersPanel';
+import { RoomInvite } from '../../base/lobby/RoomInvite';
 import type { TemplateGameView, TemplateLobby } from './types';
 import './styles.css';
 
@@ -76,27 +82,72 @@ function TemplateSettings({ disabled, submitting, onSubmit }: GameSettingsProps)
   );
 }
 
-function TemplateHostLobby({ data }: LobbyDetailsProps) {
-  const lobby = data as TemplateLobby;
+function TemplateHostLobby({
+  room,
+  lobby,
+  disabled,
+  pending,
+  onStart,
+  onChangeGame,
+  onClose,
+}: HostLobbyProps) {
+  const data = lobby as TemplateLobby;
+
   return (
-    <>
-      <h1 class="lobby-title">{lobby.title}</h1>
-      <div class="lobby-meta">
-        <span class="meta-chip">{secondsLabel(lobby.seconds)} на партию</span>
+    <section class="template-lobby">
+      <LocalhostNotice />
+
+      <div class="template-lobby-grid">
+        <div class="panel template-lobby-main">
+          <div>
+            <p class="eyebrow">Комната открыта</p>
+            <h1 class="lobby-title">{data.title}</h1>
+            <div class="lobby-meta">
+              <span class="meta-chip">{secondsLabel(data.seconds)} на партию</span>
+            </div>
+          </div>
+
+          <RoomInvite code={room.code} />
+        </div>
+
+        <PlayersPanel room={room} variant="host" />
       </div>
-    </>
+
+      <HostLobbyControls
+        room={room}
+        disabled={disabled}
+        pending={pending}
+        onStart={onStart}
+        onChangeGame={onChangeGame}
+        onClose={onClose}
+      />
+    </section>
   );
 }
 
-function TemplatePlayerLobby({ data }: LobbyDetailsProps) {
-  const lobby = data as TemplateLobby;
+function TemplatePlayerLobby({ room, lobby }: PlayerLobbyProps) {
+  const data = lobby as TemplateLobby;
+  const you = room.you;
+
   return (
-    <>
-      <h1 class="play-title">{lobby.title}</h1>
-      <div class="play-meta">
-        <span class="meta-chip">{secondsLabel(lobby.seconds)} на партию</span>
+    <section class="play-screen play-lobby template-lobby" aria-label="Лобби">
+      <div class="play-heading">
+        <p class="eyebrow">Комната {room.code}</p>
+        <h1 class="play-title">{data.title}</h1>
+        <div class="play-meta">
+          <span class="meta-chip">{secondsLabel(data.seconds)} на партию</span>
+        </div>
+        {you ? (
+          <p class="play-sub">
+            Вы вошли как <strong>{you.name}</strong>
+          </p>
+        ) : null}
       </div>
-    </>
+
+      <PlayersPanel room={room} variant="player">
+        <LobbyWaitingLine playersCount={room.players.length} minPlayers={room.min_players} />
+      </PlayersPanel>
+    </section>
   );
 }
 

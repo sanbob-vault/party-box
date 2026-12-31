@@ -1,13 +1,26 @@
 import type { ComponentType } from 'preact';
 
+import type { RoomState } from './types';
+
 export interface GameSettingsProps {
   disabled: boolean;
   submitting: boolean;
   onSubmit: (settings: Record<string, unknown>) => void;
 }
 
-export interface LobbyDetailsProps {
-  data: unknown;
+export interface HostLobbyProps {
+  room: RoomState;
+  lobby: unknown;
+  disabled: boolean;
+  pending: string | null;
+  onStart: () => void;
+  onChangeGame: () => void;
+  onClose: () => void;
+}
+
+export interface PlayerLobbyProps {
+  room: RoomState;
+  lobby: unknown;
 }
 
 export interface HostGameProps {
@@ -35,8 +48,8 @@ export interface PlayerGameProps {
 export interface GameModule {
   id: string;
   Settings: ComponentType<GameSettingsProps>;
-  HostLobby: ComponentType<LobbyDetailsProps>;
+  HostLobby: ComponentType<HostLobbyProps>;
   HostGame: ComponentType<HostGameProps>;
-  PlayerLobby: ComponentType<LobbyDetailsProps>;
+  PlayerLobby: ComponentType<PlayerLobbyProps>;
   PlayerGame: ComponentType<PlayerGameProps>;
 }

@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 
-import { isLocalhost, inviteUrl, withPlural } from '../format';
+import { inviteUrl, withPlural } from '../format';
 import { InviteLink } from '../InviteLink';
+import { LocalhostNotice } from '../lobby/LocalhostNotice';
 import type { GameModule } from '../gameModule';
 import type { GameSummary, RoomView } from '../types';
 
@@ -30,8 +31,6 @@ export function HostSetupScreen({
 }: HostSetupScreenProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { room } = view;
-  const local = isLocalhost(window.location.hostname);
-  const exampleHost = `http://192.168.1.10${window.location.port ? `:${window.location.port}` : ''}/host`;
 
   const selectedSummary = games.find((game) => game.id === selectedId) ?? null;
   const selectedModule = modules.find((game) => game.id === selectedId) ?? null;
@@ -63,14 +62,7 @@ export function HostSetupScreen({
           />
         </div>
 
-        {local ? (
-          <div class="warn-panel" role="status">
-            <span>
-              <strong>Открыто через localhost.</strong> Для телефонов откройте страницу по IP
-              компьютера в Wi-Fi, например <code>{exampleHost}</code>. Как узнать IP — в README.
-            </span>
-          </div>
-        ) : null}
+        <LocalhostNotice />
       </div>
 
       <div class="panel setup-panel">

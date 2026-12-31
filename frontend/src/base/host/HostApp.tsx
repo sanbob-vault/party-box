@@ -6,7 +6,6 @@ import { useGameCatalog } from '../useGameCatalog';
 import { useRoomSocket } from '../useRoomSocket';
 import { HostLanding } from './HostLanding';
 import { HostSetupScreen } from './HostSetupScreen';
-import { LobbyScreen } from './LobbyScreen';
 
 interface HostSession {
   code: string;
@@ -281,12 +280,13 @@ export function HostApp({ games }: { games: GameModule[] }) {
     );
   } else if (view.room.phase === 'lobby') {
     content = (
-      <LobbyScreen
-        view={view}
-        LobbyDetails={gameModule.HostLobby}
+      <gameModule.HostLobby
+        room={view.room}
+        lobby={view.lobby}
         disabled={disabled}
         pending={pending}
-        onCommand={handleCommand}
+        onStart={() => handleCommand('room.start')}
+        onChangeGame={() => handleCommand('room.clear_game')}
         onClose={handleClose}
       />
     );

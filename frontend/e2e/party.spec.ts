@@ -124,6 +124,8 @@ test('ведущий и два игрока проходят партию, пе�
     await secondsInput.fill('15');
     await host.getByRole('button', { name: 'Показать игрокам' }).click();
     await expect(host.locator('.lobby-title')).toHaveText('Тестовый квиз');
+    await expect(host.locator('.quiz-lobby-host')).toBeVisible();
+    await expect(alice.locator('.quiz-lobby-play')).toBeVisible();
     await expect(host.locator('.room-code')).toHaveText(code);
     await expect(host.locator('.address-value')).toHaveText(invite);
     await expect(host.locator('.footer-hint')).toContainText('Минимум для старта — 2 игрока');

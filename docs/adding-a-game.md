@@ -102,8 +102,11 @@ def build_game_plugins(materials_dir: Path) -> list[GamePlugin]:
 - `Settings` — форма настроек в лобби. Получает `{ disabled, submitting,
   onSubmit }`. Проверяйте поля сами и вызывайте `onSubmit(settings)`; комнату
   создавать не нужно — база сама отправит `room.configure`;
-- `HostLobby`, `PlayerLobby` — детали лобби, получают `{ data }` (это `lobby` из
-  состояния);
+- `HostLobby`, `PlayerLobby` — полноэкранные лобби игры, когда она уже выбрана.
+  Получают `{ room, lobby }`: `room` — общее состояние комнаты, `lobby` — результат
+  `lobby_view`. `HostLobby` дополнительно получает `{ disabled, pending, onStart,
+  onChangeGame, onClose }`. База не диктует вёрстку и стили лобби: игра сама решает,
+  где разместить код комнаты, ссылку, игроков и кнопки;
 - `HostGame` — экран ведущего во время партии. `game` — снимок `host_view`,
   `onGameAction(action)` отправит `game.<action>`, `onRoomAction` принимает
   `'play_again' | 'change_game' | 'close'`;
@@ -113,6 +116,28 @@ def build_game_plugins(materials_dir: Path) -> list[GamePlugin]:
 Пока идёт команда или пропала связь, `disabled` равен `true`; `pending` содержит
 тип текущей комнатной команды (например, `room.play_again`), если нужно показать
 спиннер.
+
+Пока игра не выбрана, база показывает своё общее лобби: ведущему — выбор игры и
+настройки, игроку — ожидание. После выбора `HostLobby` / `PlayerLobby` полностью
+заменяют его.
+
+### Общие элементы лобби
+
+Чтобы не копировать разметку комнаты, используйте готовые компоненты из
+`frontend/src/base/lobby/` (их можно расставлять в любом порядке и дополнять
+своими):
+
+- `LocalhostNotice` — предупреждение, если хост открыт через `localhost`;
+- `RoomInvite` — код комнаты и ссылка-приглашение с кнопкой копирования;
+- `PlayersPanel` — панель игроков с аватарами (`variant="host" | "player"`);
+  игроку внутрь можно передать `LobbyWaitingLine`;
+- `HostLobbyControls` — кнопки «Начать игру», «Сменить игру», «Закрыть комнату»
+  и подсказка про минимальное число игроков;
+- `LobbyWaitingLine` — строка ожидания для игрока.
+
+Их стили лежат в `frontend/src/styles/host.css` и `play.css`. Свою обёртку лобби
+и дополнительные элементы оформляйте в стилях игры, как в
+`frontend/src/games/quiz/`.
 
 ### Регистрация игры
 
