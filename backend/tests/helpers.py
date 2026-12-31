@@ -54,21 +54,22 @@ def quiz_payload(
 
 
 def write_pack(
-    directory: Path,
+    materials_dir: Path,
     *,
     filename: str = "test.json",
     payload: object | None = None,
     **kwargs: Any,
 ) -> Path:
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / filename
+    packs_dir = materials_dir / "quiz"
+    packs_dir.mkdir(parents=True, exist_ok=True)
+    path = packs_dir / filename
     data = payload if payload is not None else quiz_payload(**kwargs)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return path
 
 
 def make_manager(
-    packs_dir: Path,
+    materials_dir: Path,
     *,
     clock: FakeClock | None = None,
     codes: list[str] | None = None,
@@ -79,7 +80,7 @@ def make_manager(
     fake_clock = clock or FakeClock()
     code_iter = iter(codes) if codes is not None else None
     token_iter = iter(tokens) if tokens is not None else None
-    registry = games or GameRegistry([QuizGameDefinition(packs_dir)])
+    registry = games or GameRegistry([QuizGameDefinition(materials_dir / "quiz")])
     manager = RoomManager(
         registry,
         clock=fake_clock,

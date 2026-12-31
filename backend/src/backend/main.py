@@ -20,8 +20,7 @@ from pydantic import BaseModel, ConfigDict, StrictStr
 
 from backend.base.game import GameRegistry
 from backend.base.rooms import Connection, RoomError, RoomManager
-from backend.games.quiz.definition import QUIZ_GAME_ID, QuizGameDefinition
-from backend.games.quiz.packs import load_catalog
+from backend.games import build_game_plugins
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +43,9 @@ class JoinRoomRequest(BaseModel):
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _default_packs_dir() -> Path:
+def _default_materials_dir() -> Path:
     configured = os.environ.get("MATERIALS_DIR")
-    materials_dir = Path(configured) if configured else _REPO_ROOT / "materials"
-    return materials_dir / "quiz"
+    return Path(configured) if configured else _REPO_ROOT / "materials"
 
 
 def _default_web_dist() -> Path:
@@ -69,16 +67,19 @@ async def _timer_loop(manager: RoomManager) -> None:
 
 
 def create_app(
-    packs_dir: Path | str | None = None,
+    materials_dir: Path | str | None = None,
     *,
     web_dist: Path | str | None = None,
     start_timers: bool = True,
     clock: Callable[[], float] | None = None,
     code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
-    resolved_packs_dir = Path(packs_dir) if packs_dir is not None else _default_packs_dir()
+    resolved_materials_dir = (
+        Path(materials_dir) if materials_dir is not None else _default_materials_dir()
+    )
     resolved_web_dist = Path(web_dist) if web_dist is not None else _default_web_dist()
-    registry = GameRegistry([QuizGameDefinition(resolved_packs_dir)])
+    plugins = build_game_plugins(resolved_materials_dir)
+    registry = GameRegistry([plugin.definition for plugin in plugins])
     manager = RoomManager(
         registry,
         clock=clock or time.monotonic,
@@ -99,10 +100,14 @@ def create_app(
                     await timer_task
 
     app = FastAPI(title="Игры для компании", lifespan=lifespan)
-    app.state.packs_dir = resolved_packs_dir
+    app.state.materials_dir = resolved_materials_dir
     app.state.web_dist = resolved_web_dist
     app.state.manager = manager
     app.state.games = registry
+
+    for plugin in plugins:
+        if plugin.router is not None:
+            app.include_router(plugin.router)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
@@ -118,14 +123,6 @@ def create_app(
     @app.get("/api/games")
     async def games() -> dict[str, list[dict[str, object]]]:
         return {"games": registry.summaries()}
-
-    @app.get(f"/api/games/{QUIZ_GAME_ID}/packs")
-    async def quiz_packs() -> dict[str, list[dict[str, object]]]:
-        catalog = load_catalog(app.state.packs_dir)
-        return {
-            "packs": [pack.summary() for pack in catalog.packs],
-            "errors": [{"file": issue.file, "message": issue.message} for issue in catalog.issues],
-        }
 
     @app.post("/api/rooms", status_code=201)
     async def create_room(payload: CreateRoomRequest) -> dict[str, str]:

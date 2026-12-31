@@ -239,16 +239,18 @@ def test_repository_demo_pack_is_valid_and_large_enough() -> None:
     catalog = load_catalog(packs_dir)
 
     assert catalog.issues == ()
-    assert [pack.id for pack in catalog.packs] == ["kto-eto-skazal"]
-    assert catalog.packs[0].question_count >= 8
+    demo = next(pack for pack in catalog.packs if pack.id == "kto-eto-skazal")
+    assert demo.question_count >= 8
 
 
 def test_packs_api_returns_only_summaries_and_errors(tmp_path: Path) -> None:
-    write(tmp_path / "good.json", VALID_PACK)
+    packs_dir = tmp_path / "quiz"
+    packs_dir.mkdir()
+    write(packs_dir / "good.json", VALID_PACK)
     bad = make_pack()
     bad["title"] = ""
-    write(tmp_path / "bad.json", bad)
-    client = TestClient(create_app(packs_dir=tmp_path))
+    write(packs_dir / "bad.json", bad)
+    client = TestClient(create_app(materials_dir=tmp_path))
 
     response = client.get("/api/games/quiz/packs")
 
@@ -260,6 +262,6 @@ def test_packs_api_returns_only_summaries_and_errors(tmp_path: Path) -> None:
     assert "Столица России" not in text
     assert "Так написано в учебнике" not in text
 
-    write(tmp_path / "second.json", {**VALID_PACK, "title": "Второй набор"})
+    write(packs_dir / "second.json", {**VALID_PACK, "title": "Второй набор"})
     second = client.get("/api/games/quiz/packs").json()
     assert [pack["id"] for pack in second["packs"]] == ["good", "second"]

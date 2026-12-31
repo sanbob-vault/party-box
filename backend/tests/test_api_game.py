@@ -15,7 +15,7 @@ FORBIDDEN_BEFORE_REVEAL = {"correct_index", "note", "counts", "was_correct", "le
 def make_client(tmp_path: Path, codes: list[str]) -> TestClient:
     code_iter = iter(codes)
     app = create_app(
-        packs_dir=tmp_path,
+        materials_dir=tmp_path,
         web_dist=tmp_path / "no-dist",
         start_timers=False,
         code_factory=lambda: next(code_iter),

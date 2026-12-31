@@ -57,6 +57,7 @@ class GameDefinition(Protocol):
 
     id: str
     title: str
+    description: str
     min_players: int
 
     def validate_settings(self, raw: Mapping[str, Any]) -> Any: ...
@@ -87,6 +88,11 @@ class GameRegistry:
 
     def summaries(self) -> list[dict[str, object]]:
         return [
-            {"id": game.id, "title": game.title, "min_players": game.min_players}
+            {
+                "id": game.id,
+                "title": game.title,
+                "description": game.description,
+                "min_players": game.min_players,
+            }
             for game in self._games.values()
         ]

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from backend.games.quiz.definition import QuizGameDefinition
 from backend.main import create_app
 from tests.helpers import write_pack
 
@@ -13,7 +14,7 @@ from tests.helpers import write_pack
 def make_client(tmp_path: Path, codes: list[str] | None = None) -> TestClient:
     code_iter = iter(codes) if codes is not None else None
     app = create_app(
-        packs_dir=tmp_path,
+        materials_dir=tmp_path,
         web_dist=tmp_path / "no-dist",
         start_timers=False,
         code_factory=(lambda: next(code_iter)) if code_iter is not None else None,
@@ -25,7 +26,16 @@ def test_games_endpoint_lists_registered_game(tmp_path: Path) -> None:
     with make_client(tmp_path) as client:
         response = client.get("/api/games")
         assert response.status_code == 200
-        assert response.json() == {"games": [{"id": "quiz", "title": "Квиз", "min_players": 2}]}
+        assert response.json() == {
+            "games": [
+                {
+                    "id": "quiz",
+                    "title": "Квиз",
+                    "description": QuizGameDefinition.description,
+                    "min_players": 2,
+                }
+            ]
+        }
 
 
 def test_rest_create_room_and_join(tmp_path: Path) -> None:
@@ -273,7 +283,7 @@ def test_pages_and_missing_frontend_message(tmp_path: Path) -> None:
     dist.mkdir()
     (dist / "host.html").write_text("<h1>host page</h1>", encoding="utf-8")
     (dist / "play.html").write_text("<h1>play page</h1>", encoding="utf-8")
-    app = create_app(packs_dir=tmp_path, web_dist=dist, start_timers=False)
+    app = create_app(materials_dir=tmp_path, web_dist=dist, start_timers=False)
     with TestClient(app) as client:
         assert client.get("/host").text == "<h1>host page</h1>"
         assert client.get("/play").text == "<h1>play page</h1>"

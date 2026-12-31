@@ -68,6 +68,7 @@ class FakeSession:
 class FakeGame:
     id = "fake"
     title = "Фейк"
+    description = "Фейковая игра для проверки базы"
     min_players = 2
 
     def validate_settings(self, raw: Mapping[str, Any]) -> int:

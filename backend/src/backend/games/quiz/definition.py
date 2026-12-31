@@ -32,6 +32,10 @@ class QuizSettings:
 class QuizGameDefinition:
     id = QUIZ_GAME_ID
     title = "Квиз"
+    description = (
+        "Вопросы с вариантами ответа на общем экране, телефоны — пульты. "
+        "Проверьте, кто из компании лучше всех угадывает."
+    )
     min_players = MIN_PLAYERS
 
     def __init__(self, packs_dir: Path | str) -> None:
