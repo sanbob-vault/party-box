@@ -444,6 +444,15 @@ test('длинные тексты и шесть вариантов не лома
     await assertNoHorizontalOverflow(host);
     await assertNoHorizontalOverflow(alice);
     await assertNoHorizontalOverflow(boris);
+
+    // «Выбрать другую игру» из финала возвращает к выбору с теми же игроками.
+    await host.getByRole('button', { name: 'Выбрать другую игру' }).click();
+    await expect(host.getByRole('heading', { name: 'Выберите игру' })).toBeVisible();
+    await expect(host.locator('.room-code')).toHaveText(code);
+    for (const page of [alice, boris]) {
+      await expect(page.getByRole('heading', { name: 'Игра ещё не выбрана' })).toBeVisible();
+    }
+    await assertNoHorizontalOverflow(host);
   } finally {
     await hostSession.context.close();
     await aliceSession.context.close();

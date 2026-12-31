@@ -236,3 +236,34 @@ async def test_configure_and_clear_are_blocked_while_playing(tmp_path: Path) -> 
     assert host.errors()[-1] == "Игра уже идёт"
     assert room.game_id == "fake"
     assert room.phase == "playing"
+
+
+async def test_clear_game_works_directly_from_finished(tmp_path: Path) -> None:
+    manager, clock = make_manager(
+        tmp_path,
+        games=GameRegistry([FakeGame(), SecondFakeGame()]),
+        codes=["ABCD"],
+        tokens=["host-token", "anna-token", "boris-token"],
+    )
+    room = manager.create_room("fake", {"limit": 3})
+    host = FakeConnection()
+    host_conn = await manager.connect_host("ABCD", room.host_token, host.send, host.close)
+    await manager.join("ABCD", "Аня")
+    await manager.join("ABCD", "Борис")
+    await manager.handle_host_message(host_conn, {"type": "room.start"}, clock.value)
+    await manager.handle_host_message(host_conn, {"type": "game.finish"}, clock.value)
+    assert room.phase == "finished"
+
+    await manager.handle_host_message(host_conn, {"type": "room.clear_game"}, clock.value)
+
+    assert room.phase == "lobby"
+    assert room.game_id is None
+    assert host.last_state()["view"]["lobby"] is None
+    assert [player.name for player in room.players] == ["Аня", "Борис"]
+
+    await manager.handle_host_message(
+        host_conn,
+        {"type": "room.configure", "game_id": "second", "settings": {"limit": 7}},
+        clock.value,
+    )
+    assert host.last_state()["view"]["lobby"] == {"title": "Вторая игра", "limit": 7}
