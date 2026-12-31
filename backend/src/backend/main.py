@@ -45,10 +45,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _default_packs_dir() -> Path:
-    configured = os.environ.get("QUIZ_PACKS_DIR")
-    if configured:
-        return Path(configured)
-    return _REPO_ROOT / "packs"
+    configured = os.environ.get("MATERIALS_DIR")
+    materials_dir = Path(configured) if configured else _REPO_ROOT / "materials"
+    return materials_dir / "quiz"
 
 
 def _default_web_dist() -> Path:

@@ -123,7 +123,7 @@ export function SetupScreen({ notice, onCreated }: SetupScreenProps) {
         </h1>
         <p class="hero-lead">
           Один экран для всей компании, телефоны вместо пультов. Вопросы лежат в JSON-файлах в
-          папке packs — интернет не нужен.
+          папке materials/quiz — интернет не нужен.
         </p>
         <ol class="setup-steps">
           <li>
@@ -187,7 +187,7 @@ export function SetupScreen({ notice, onCreated }: SetupScreenProps) {
                   Набор вопросов
                 </span>
                 <span class="form-hint">
-                  {withPlural(packs.length, 'набор', 'набора', 'наборов')} в папке
+                  {withPlural(packs.length, 'набор', 'набора', 'наборов')} в materials/quiz
                 </span>
               </div>
               <div class="pack-list" role="radiogroup" aria-labelledby="pack-label">
@@ -295,7 +295,7 @@ export function SetupScreen({ notice, onCreated }: SetupScreenProps) {
         {!loading && !loadError && packs.length === 0 ? (
           <>
             <div class="empty-packs">
-              В папке <code>packs/</code> нет готовых наборов. Добавьте туда JSON-файл в формате из
+              В папке <code>materials/quiz/</code> нет готовых наборов. Добавьте туда JSON-файл в формате из
               README — сервер подхватит его без перезапуска.
             </div>
             {issues.length > 0 ? (

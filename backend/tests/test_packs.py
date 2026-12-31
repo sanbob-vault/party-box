@@ -235,7 +235,7 @@ def test_read_pack_file_requires_utf8(tmp_path: Path) -> None:
 
 
 def test_repository_demo_pack_is_valid_and_large_enough() -> None:
-    packs_dir = Path(__file__).resolve().parents[2] / "packs"
+    packs_dir = Path(__file__).resolve().parents[2] / "materials" / "quiz"
     catalog = load_catalog(packs_dir)
 
     assert catalog.issues == ()
