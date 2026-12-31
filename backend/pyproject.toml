@@ -17,6 +17,9 @@ dependencies = [
 backend = "backend.__main__:main"
 
 [dependency-groups]
+build = [
+    "pyinstaller>=6,<7",
+]
 dev = [
     "httpx>=0.27,<1",
     "pytest>=8,<9",

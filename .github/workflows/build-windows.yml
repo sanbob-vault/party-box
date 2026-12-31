@@ -1,0 +1,89 @@
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install backend and PyInstaller
+        run: uv sync --project backend --group build --frozen
+
+      - name: Build PartyBox.exe
+        run: uv run --project backend --no-sync pyinstaller --noconfirm --clean --distpath dist --workpath build packaging/partybox.spec
+
+      - name: Smoke test exe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "dist\PartyBox.exe"
+          if (-not (Test-Path $exe)) { throw "PartyBox.exe not found" }
+          $port = 8123
+          $process = Start-Process -FilePath $exe -ArgumentList @("--no-browser", "--port", "$port") -PassThru
+          try {
+            $base = "http://127.0.0.1:$port"
+            $ready = $false
+            for ($i = 0; $i -lt 120; $i++) {
+              try {
+                $health = Invoke-RestMethod -Uri "$base/api/health" -TimeoutSec 2
+                if ($health.status -eq "ok") { $ready = $true; break }
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+            if (-not $ready) { throw "Server did not become healthy" }
+
+            $hostPage = Invoke-WebRequest -Uri "$base/host" -TimeoutSec 5
+            if ($hostPage.StatusCode -ne 200) { throw "Unexpected /host status: $($hostPage.StatusCode)" }
+
+            $packs = Invoke-RestMethod -Uri "$base/api/games/quiz/packs" -TimeoutSec 5
+            $demo = $packs.packs | Where-Object { $_.id -eq "demo" }
+            if (-not $demo) { throw "Demo pack missing from /api/games/quiz/packs" }
+
+            $seeded = Join-Path $PWD "dist\materials\quiz\demo.json"
+            if (-not (Test-Path $seeded)) { throw "Demo pack was not seeded next to exe" }
+
+            Write-Host "Smoke test passed: health=ok, /host=200, pack=$($demo.id) ($($demo.question_count) questions)"
+          } finally {
+            if ($process -and -not $process.HasExited) {
+              & taskkill.exe /PID $process.Id /T /F | Out-Null
+            }
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PartyBox-windows-x64
+          path: dist/PartyBox.exe
+          if-no-files-found: error
+
+      - name: Attach exe to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PartyBox.exe
+          generate_release_notes: true

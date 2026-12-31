@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
@@ -33,19 +34,26 @@ class JoinRoomRequest(BaseModel):
     name: StrictStr
 
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+def _resource_root() -> Path:
+    if getattr(sys, "frozen", False):
+        bundled = getattr(sys, "_MEIPASS", None)
+        return Path(bundled) if bundled else Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[3]
+
+
+_RESOURCE_ROOT = _resource_root()
 
 
 def _default_materials_dir() -> Path:
     configured = os.environ.get("MATERIALS_DIR")
-    return Path(configured) if configured else _REPO_ROOT / "materials"
+    return Path(configured) if configured else _RESOURCE_ROOT / "materials"
 
 
 def _default_web_dist() -> Path:
     configured = os.environ.get("FRONTEND_DIST")
     if configured:
         return Path(configured)
-    return _REPO_ROOT / "frontend" / "dist"
+    return _RESOURCE_ROOT / "frontend" / "dist"
 
 
 async def _timer_loop(manager: RoomManager) -> None:

@@ -27,6 +27,60 @@ uv run --project backend backend --host 0.0.0.0 --port 8000
 переопределить через `MATERIALS_DIR` и `FRONTEND_DIST`. Наборы квиза сервер ищет
 в `<MATERIALS_DIR>/quiz`.
 
+## Готовый exe для Windows
+
+Сборка под Windows 10/11 x64 лежит в GitHub Releases (теги `v*`) или в артефакте
+`PartyBox-windows-x64` последнего запуска workflow **Build Windows exe** (вкладка
+Actions; артефакт скачивается zip-архивом, из него нужен `PartyBox.exe`). Python,
+Node.js и интернет на компьютере с игрой не нужны.
+
+1. Запустите `PartyBox.exe` двойным щелчком. Первый запуск занимает 2–5 секунд:
+   exe распаковывается во временную папку.
+2. Windows SmartScreen может предупредить о неизвестном издателе: **Подробнее →
+   Выполнить всё равно**. Если появится запрос фаервола, разрешите доступ для
+   **частных сетей** (Wi-Fi, где сидят телефоны).
+3. В консоли появятся адреса ведущего и телефонов, например
+   `http://192.168.1.10:8000/host` и `http://192.168.1.10:8000/play`. Браузер
+   откроется сам на странице ведущего; телефоны подключаются по тому же адресу
+   из лобби. Компьютер и телефоны должны быть в одной Wi-Fi сети.
+4. Окно консоли не закрывайте: вместе с ним остановится сервер. После перезапуска
+   комнаты пропадают — создайте новую.
+
+**Свои вопросы.** Рядом с exe при первом запуске появляется папка
+`materials\quiz` с демо-набором `demo.json`. Положите туда свои JSON-файлы в
+формате из раздела «Наборы вопросов» и обновите страницу `/host` — набор появится
+без перезапуска. Существующие файлы лаунчер не перезаписывает. Если папка с exe
+недоступна для записи, материалы хранятся в
+`%LOCALAPPDATA%\PartyBox\materials` — точный путь напечатан в консоли. В
+запущенном exe нет папки с исходниками, поэтому свои наборы кладите только в эту
+папку.
+
+Флаги для отладки: `PartyBox.exe --no-browser --port 8080` — не открывать браузер
+и выбрать порт.
+
+### Сборка
+
+Windows-exe собирается в GitHub Actions (`.github/workflows/build-windows.yml`):
+
+- вручную: **Actions → Build Windows exe → Run workflow**, готовый `PartyBox.exe`
+  будет в артефакте `PartyBox-windows-x64`;
+- по тегу: `git tag v0.1.0 && git push origin v0.1.0` — сборка прикрепит
+  `PartyBox.exe` к GitHub Release.
+
+Локально на Windows:
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv sync --project backend --group build
+uv run --project backend --no-sync pyinstaller --noconfirm --clean --distpath dist --workpath build packaging/partybox.spec
+```
+
+На Linux тот же spec собирает Linux-бинарник `dist/PartyBox` — им удобно
+проверять лаунчер и встроенные ресурсы, но Windows-exe собирается только на
+Windows. В сборку попадают `frontend/dist` и демо-набор
+`materials/quiz/demo.json`; остальные наборы в git не входят.
+
 ## Встроенная игра «Квиз»
 
 ### Как играть
@@ -120,7 +174,10 @@ install chromium`.
   - `games/__init__.py` — реестр встроенных игр и их HTTP-роутеров;
   - `games/quiz/` — правила квиза, наборы вопросов, настройки, API и представления
     партии; `games/_template/` — минимальный пример для новой игры;
-  - `main.py` — сборка FastAPI-приложения без знаний о конкретных играх.
+  - `main.py` — сборка FastAPI-приложения без знаний о конкретных играх;
+  - `desktop.py` — лаунчер для exe: папка материалов, LAN-адреса, браузер.
+- `packaging/partybox.spec` — конфигурация PyInstaller для однофайловой сборки.
+- `.github/workflows/build-windows.yml` — сборка и smoke-тест Windows-exe.
 - `frontend/` — Preact + TypeScript + Vite, E2E-тесты и фикстуры в `e2e/`, сборка в
   `dist/`.
   - `src/base/` — сессия, WebSocket, создание комнаты, выбор игры, общее лобби до
