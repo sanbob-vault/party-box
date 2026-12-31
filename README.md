@@ -24,9 +24,8 @@ uv run --project backend backend --host 0.0.0.0 --port 8000
 
 Фронтенд нужно собрать в `frontend/dist` до запуска; после пересборки сервер
 перезапустите. Корень папки материалов и папку собранного фронтенда можно
-переопределить через `MATERIALS_DIR` и `FRONTEND_DIST` (старое имя
-`QUIZ_FRONTEND_DIST` пока поддерживается). Наборы квиза сервер ищет в
-`<MATERIALS_DIR>/quiz`.
+переопределить через `MATERIALS_DIR` и `FRONTEND_DIST`. Наборы квиза сервер ищет
+в `<MATERIALS_DIR>/quiz`.
 
 ## Встроенная игра «Квиз»
 

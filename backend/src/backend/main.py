@@ -42,7 +42,7 @@ def _default_materials_dir() -> Path:
 
 
 def _default_web_dist() -> Path:
-    configured = os.environ.get("FRONTEND_DIST") or os.environ.get("QUIZ_FRONTEND_DIST")
+    configured = os.environ.get("FRONTEND_DIST")
     if configured:
         return Path(configured)
     return _REPO_ROOT / "frontend" / "dist"
