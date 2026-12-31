@@ -4,7 +4,7 @@ import { Confetti } from '../../../base/decor/Confetti';
 import { optionLetter, withPlural } from '../../../base/format';
 import { RoundProgress } from '../components/RoundProgress';
 import { TimerNumber } from '../components/Timer';
-import type { FinishedView, QuestionView, RevealView } from '../types';
+import type { FinishedView, LeaderboardEntry, QuestionView, RevealView } from '../types';
 
 function playPromptClass(prompt: string, extra?: string): string {
   const length = prompt.length;
@@ -13,15 +13,17 @@ function playPromptClass(prompt: string, extra?: string): string {
 }
 
 function ScoreList({
-  view,
+  leaderboard,
   playerId,
+  ariaLabel = 'Таблица очков',
 }: {
-  view: { leaderboard: { player_id: string; name: string; score: number }[] };
+  leaderboard: LeaderboardEntry[];
   playerId: string;
+  ariaLabel?: string;
 }) {
   return (
-    <ol class="score-list" aria-label="Таблица очков">
-      {view.leaderboard.map((entry, index) => {
+    <ol class="score-list" aria-label={ariaLabel}>
+      {leaderboard.map((entry, index) => {
         const isYou = entry.player_id === playerId;
         return (
           <li class={`score-row${isYou ? ' is-you' : ''}`} key={entry.player_id}>
@@ -274,7 +276,7 @@ export function RevealScreen({ view, revision, playerId }: RevealScreenProps) {
 
       <div class="score-panel play-board">
         <span class="eyebrow">Счёт</span>
-        <ScoreList view={view} playerId={playerId} />
+        <ScoreList leaderboard={view.leaderboard} playerId={playerId} />
       </div>
     </section>
   );
@@ -333,25 +335,7 @@ export function FinishedScreen({ view, playerId }: FinishedScreenProps) {
 
       <div class="score-panel play-board play-board-final">
         <span class="eyebrow">Итоговая таблица</span>
-        <ol class="score-list" aria-label="Итоговая таблица">
-          {board.map((entry, index) => {
-            const isYou = entry.player_id === playerId;
-            const isLeader = maxScore > 0 && entry.score === maxScore;
-            return (
-              <li
-                class={`score-row${isYou ? ' is-you' : ''}${isLeader ? ' is-leader' : ''}`}
-                key={entry.player_id}
-              >
-                <span class="score-rank">{index + 1}</span>
-                <span class="score-name">
-                  {entry.name}
-                  {isYou ? <span class="you-inline"> · вы</span> : null}
-                </span>
-                <span class="score-value">{entry.score}</span>
-              </li>
-            );
-          })}
-        </ol>
+        <ScoreList leaderboard={board} playerId={playerId} ariaLabel="Итоговая таблица" />
       </div>
 
       <div class="waiting-line play-wait" role="status">

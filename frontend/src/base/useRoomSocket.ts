@@ -35,6 +35,14 @@ export function useRoomSocket(
   const errorSeq = useRef(0);
 
   useEffect(() => {
+    if (!serverError) {
+      return;
+    }
+    const timer = window.setTimeout(() => setServerError(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [serverError]);
+
+  useEffect(() => {
     setView(null);
     setRevision(0);
     setServerError(null);

@@ -9,6 +9,24 @@ function suggestedRounds(pack: PackSummary): number {
   return Math.min(8, pack.question_count);
 }
 
+function IssuesPanel({ issues }: { issues: PackIssue[] }) {
+  if (issues.length === 0) {
+    return null;
+  }
+  return (
+    <div class="issues-panel">
+      <h3>Не удалось загрузить</h3>
+      <ul class="issue-list">
+        {issues.map((issue, index) => (
+          <li key={`${issue.file}-${index}`}>
+            <strong>{issue.file}</strong> — {issue.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsProps) {
   const [packs, setPacks] = useState<PackSummary[]>([]);
   const [issues, setIssues] = useState<PackIssue[]>([]);
@@ -157,18 +175,7 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
             </div>
           </div>
 
-          {issues.length > 0 ? (
-            <div class="issues-panel">
-              <h3>Не удалось загрузить</h3>
-              <ul class="issue-list">
-                {issues.map((issue, index) => (
-                  <li key={`${issue.file}-${index}`}>
-                    <strong>{issue.file}</strong> — {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <IssuesPanel issues={issues} />
 
           <div class="setup-fields">
             <label class="field">
@@ -242,18 +249,7 @@ export function QuizSettings({ disabled, submitting, onSubmit }: GameSettingsPro
             В папке <code>materials/quiz/</code> нет готовых наборов. Добавьте туда JSON-файл в
             формате из README — сервер подхватит его без перезапуска.
           </div>
-          {issues.length > 0 ? (
-            <div class="issues-panel">
-              <h3>Не удалось загрузить</h3>
-              <ul class="issue-list">
-                {issues.map((issue, index) => (
-                  <li key={`${issue.file}-${index}`}>
-                    <strong>{issue.file}</strong> — {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <IssuesPanel issues={issues} />
           <button
             type="button"
             class="btn btn-ghost"

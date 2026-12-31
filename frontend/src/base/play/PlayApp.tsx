@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
-import { Garland } from '../decor/Garland';
+import { AppShell } from '../AppShell';
 import type { GameModule } from '../gameModule';
 import { normalizeRoomCodeInput } from '../format';
 import { useRoomSocket } from '../useRoomSocket';
+import { useStoredSession } from '../useStoredSession';
 import { JoinScreen } from './JoinScreen';
 import type { PlayerSession } from './JoinScreen';
 import { WaitingLobby } from './WaitingLobby';
@@ -13,56 +14,28 @@ const PLAYER_SESSION_KEY = 'party.player.v1';
 // Старый ключ читаем и удаляем, чтобы вход в комнату пережил обновление.
 const LEGACY_PLAYER_SESSION_KEY = 'quiz.player.v1';
 
-function readStoredSession(): PlayerSession | null {
-  try {
-    const raw =
-      window.localStorage.getItem(PLAYER_SESSION_KEY) ??
-      window.localStorage.getItem(LEGACY_PLAYER_SESSION_KEY);
-    if (!raw) {
-      return null;
-    }
-    const data: unknown = JSON.parse(raw);
-    if (data && typeof data === 'object') {
-      const record = data as Record<string, unknown>;
-      if (
-        typeof record.code === 'string' &&
-        record.code.length > 0 &&
-        typeof record.token === 'string' &&
-        record.token.length > 0 &&
-        typeof record.playerId === 'string' &&
-        record.playerId.length > 0 &&
-        typeof record.name === 'string'
-      ) {
-        return {
-          code: record.code,
-          token: record.token,
-          playerId: record.playerId,
-          name: record.name,
-        };
-      }
-    }
-  } catch {
-    // Повреждённое или недоступное хранилище — начинаем со входа.
+function parsePlayerSession(data: unknown): PlayerSession | null {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+  const record = data as Record<string, unknown>;
+  if (
+    typeof record.code === 'string' &&
+    record.code.length > 0 &&
+    typeof record.token === 'string' &&
+    record.token.length > 0 &&
+    typeof record.playerId === 'string' &&
+    record.playerId.length > 0 &&
+    typeof record.name === 'string'
+  ) {
+    return {
+      code: record.code,
+      token: record.token,
+      playerId: record.playerId,
+      name: record.name,
+    };
   }
   return null;
-}
-
-function saveStoredSession(session: PlayerSession): void {
-  try {
-    window.localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(session));
-    window.localStorage.removeItem(LEGACY_PLAYER_SESSION_KEY);
-  } catch {
-    // Без localStorage сессия проживёт до перезагрузки страницы.
-  }
-}
-
-function clearStoredSession(): void {
-  try {
-    window.localStorage.removeItem(PLAYER_SESSION_KEY);
-    window.localStorage.removeItem(LEGACY_PLAYER_SESSION_KEY);
-  } catch {
-    // Нечего чистить.
-  }
 }
 
 function codeFromUrl(): string {
@@ -75,8 +48,15 @@ function codeFromUrl(): string {
 }
 
 export function PlayApp({ games }: { games: GameModule[] }) {
-  const initialSession = useRef<PlayerSession | null>(readStoredSession());
-  const [session, setSession] = useState<PlayerSession | null>(initialSession.current);
+  const {
+    session,
+    save: saveSession,
+    clear: clearSession,
+  } = useStoredSession<PlayerSession>(
+    PLAYER_SESSION_KEY,
+    LEGACY_PLAYER_SESSION_KEY,
+    parsePlayerSession,
+  );
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -85,36 +65,25 @@ export function PlayApp({ games }: { games: GameModule[] }) {
 
   useEffect(() => {
     if (status === 'auth_error' && session) {
-      clearStoredSession();
-      setSession(null);
+      clearSession();
       setNotice(
         authMessage ||
           'Комната не найдена или сессия устарела. Возможно, ведущий закрыл игру.',
       );
     }
-  }, [status, authMessage, session]);
+  }, [status, authMessage, session, clearSession]);
 
   useEffect(() => {
     if (status === 'closed' && session) {
-      clearStoredSession();
-      setSession(null);
+      clearSession();
       setClosed(true);
     }
-  }, [status, session]);
-
-  useEffect(() => {
-    if (!serverError) {
-      return;
-    }
-    const timer = window.setTimeout(() => dismissError(), 4500);
-    return () => window.clearTimeout(timer);
-  }, [serverError, dismissError]);
+  }, [status, session, clearSession]);
 
   const handleJoined = (next: PlayerSession) => {
-    saveStoredSession(next);
+    saveSession(next);
     setNotice(null);
     setClosed(false);
-    setSession(next);
   };
 
   const handleNewRoom = () => {
@@ -123,8 +92,7 @@ export function PlayApp({ games }: { games: GameModule[] }) {
   };
 
   const handleForgetSession = () => {
-    clearStoredSession();
-    setSession(null);
+    clearSession();
     setNotice('Не удалось подключиться к сохранённой комнате. Войдите заново.');
   };
 
@@ -212,42 +180,14 @@ export function PlayApp({ games }: { games: GameModule[] }) {
   }
 
   return (
-    <div class="page play-page">
-      <Garland />
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true" />
-          Игры для компании
-        </div>
-        {session && !showClosed ? (
-          <div class="room-pill">
-            Комната <strong>{session.code}</strong>
-          </div>
-        ) : null}
-      </header>
-
-      <main class="play-main">{content}</main>
-
-      {session && view && status === 'reconnecting' ? (
-        <div class="reconnect-bar" role="status">
-          <span class="spinner" aria-hidden="true" />
-          Связь потеряна — переподключаемся…
-        </div>
-      ) : null}
-
-      {serverError ? (
-        <div class="toast" role="alert">
-          <span>{serverError.message}</span>
-          <button
-            type="button"
-            class="toast-close"
-            onClick={dismissError}
-            aria-label="Скрыть сообщение"
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
-    </div>
+    <AppShell
+      variant="play"
+      roomCode={session && !showClosed ? session.code : null}
+      reconnecting={session !== null && view !== null && status === 'reconnecting'}
+      error={serverError?.message ?? null}
+      onDismissError={dismissError}
+    >
+      {content}
+    </AppShell>
   );
 }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 
-import { Garland } from '../decor/Garland';
+import { AppShell } from '../AppShell';
 import type { GameModule } from '../gameModule';
 import { useGameCatalog } from '../useGameCatalog';
 import { useRoomSocket } from '../useRoomSocket';
+import { useStoredSession } from '../useStoredSession';
 import { HostLanding } from './HostLanding';
 import { HostSetupScreen } from './HostSetupScreen';
 
@@ -17,53 +18,32 @@ const HOST_SESSION_KEY = 'party.host.v1';
 // Старый ключ читаем и удаляем, чтобы открытые комнаты пережили обновление.
 const LEGACY_HOST_SESSION_KEY = 'quiz.host.v1';
 
-function readStoredSession(): HostSession | null {
-  try {
-    const raw =
-      window.localStorage.getItem(HOST_SESSION_KEY) ??
-      window.localStorage.getItem(LEGACY_HOST_SESSION_KEY);
-    if (!raw) {
-      return null;
-    }
-    const data: unknown = JSON.parse(raw);
-    if (data && typeof data === 'object') {
-      const record = data as Record<string, unknown>;
-      if (
-        typeof record.code === 'string' &&
-        record.code.length > 0 &&
-        typeof record.token === 'string' &&
-        record.token.length > 0
-      ) {
-        return { code: record.code, token: record.token };
-      }
-    }
-  } catch {
-    // Повреждённое или недоступное хранилище — просто начинаем с настройки.
+function parseHostSession(data: unknown): HostSession | null {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+  const record = data as Record<string, unknown>;
+  if (
+    typeof record.code === 'string' &&
+    record.code.length > 0 &&
+    typeof record.token === 'string' &&
+    record.token.length > 0
+  ) {
+    return { code: record.code, token: record.token };
   }
   return null;
 }
 
-function saveStoredSession(session: HostSession): void {
-  try {
-    window.localStorage.setItem(HOST_SESSION_KEY, JSON.stringify(session));
-    window.localStorage.removeItem(LEGACY_HOST_SESSION_KEY);
-  } catch {
-    // Без localStorage сессия проживёт до перезагрузки страницы.
-  }
-}
-
-function clearStoredSession(): void {
-  try {
-    window.localStorage.removeItem(HOST_SESSION_KEY);
-    window.localStorage.removeItem(LEGACY_HOST_SESSION_KEY);
-  } catch {
-    // Нечего чистить.
-  }
-}
-
 export function HostApp({ games }: { games: GameModule[] }) {
-  const initialSession = useRef<HostSession | null>(readStoredSession());
-  const [session, setSession] = useState<HostSession | null>(initialSession.current);
+  const {
+    session,
+    save: saveSession,
+    clear: clearSession,
+  } = useStoredSession<HostSession>(
+    HOST_SESSION_KEY,
+    LEGACY_HOST_SESSION_KEY,
+    parseHostSession,
+  );
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -82,21 +62,19 @@ export function HostApp({ games }: { games: GameModule[] }) {
   // Комнату закрыли или сессия устарела — возвращаемся к настройке.
   useEffect(() => {
     if (status === 'auth_error' && session) {
-      clearStoredSession();
+      clearSession();
       clearPending();
-      setSession(null);
       setNotice(authMessage || 'Комната не найдена или сессия устарела. Создайте новую комнату.');
     }
-  }, [status, authMessage, session]);
+  }, [status, authMessage, session, clearSession]);
 
   useEffect(() => {
     if (status === 'closed' && session) {
-      clearStoredSession();
+      clearSession();
       clearPending();
-      setSession(null);
       setClosed(true);
     }
-  }, [status, session]);
+  }, [status, session, clearSession]);
 
   // Новая ревизия, ошибка сервера или обрыв соединения снимают блокировку кнопки.
   useEffect(() => {
@@ -121,21 +99,12 @@ export function HostApp({ games }: { games: GameModule[] }) {
     }
   }, [status]);
 
-  useEffect(() => {
-    if (!serverError) {
-      return;
-    }
-    const timer = window.setTimeout(() => dismissError(), 4500);
-    return () => window.clearTimeout(timer);
-  }, [serverError, dismissError]);
-
   const handleCreated = (code: string, token: string) => {
     const next = { code, token };
-    saveStoredSession(next);
+    saveSession(next);
     clearPending();
     setNotice(null);
     setClosed(false);
-    setSession(next);
   };
 
   const handleCommand = (type: string, payload?: Record<string, unknown>) => {
@@ -169,9 +138,8 @@ export function HostApp({ games }: { games: GameModule[] }) {
   };
 
   const handleForgetSession = () => {
-    clearStoredSession();
+    clearSession();
     clearPending();
-    setSession(null);
     setNotice('Не удалось подключиться к сохранённой комнате. Создайте новую.');
   };
 
@@ -305,42 +273,14 @@ export function HostApp({ games }: { games: GameModule[] }) {
   }
 
   return (
-    <div class="page">
-      <Garland />
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true" />
-          Игры для компании
-        </div>
-        {session && !showClosed ? (
-          <div class="room-pill">
-            Комната <strong>{session.code}</strong>
-          </div>
-        ) : null}
-      </header>
-
-      <main class="host-main">{content}</main>
-
-      {session && view && status === 'reconnecting' ? (
-        <div class="reconnect-bar" role="status">
-          <span class="spinner" aria-hidden="true" />
-          Связь потеряна — переподключаемся…
-        </div>
-      ) : null}
-
-      {serverError ? (
-        <div class="toast" role="alert">
-          <span>{serverError.message}</span>
-          <button
-            type="button"
-            class="toast-close"
-            onClick={dismissError}
-            aria-label="Скрыть сообщение"
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
-    </div>
+    <AppShell
+      variant="host"
+      roomCode={session && !showClosed ? session.code : null}
+      reconnecting={session !== null && view !== null && status === 'reconnecting'}
+      error={serverError?.message ?? null}
+      onDismissError={dismissError}
+    >
+      {content}
+    </AppShell>
   );
 }
