@@ -281,7 +281,7 @@ def test_pages_and_missing_frontend_message(tmp_path: Path) -> None:
         assert root.headers["location"] == "/host"
         page = client.get("/host")
         assert page.status_code == 503
-        assert "npm run build" in page.text
+        assert "Интерфейс недоступен" in page.text
         assert client.get("/api/health").json() == {"status": "ok"}
 
     dist = tmp_path / "dist"

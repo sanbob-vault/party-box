@@ -217,9 +217,8 @@ def create_app(
             return HTMLResponse(
                 "<!doctype html><html lang='ru'><meta charset='utf-8'>"
                 "<title>Игры для компании</title>"
-                "<body><h1>Фронтенд ещё не собран</h1>"
-                "<p>Выполните <code>npm run build</code> в папке <code>frontend</code> "
-                "и перезапустите сервер.</p></body></html>",
+                "<body><h1>Интерфейс недоступен</h1>"
+                "<p>Попробуйте обновить страницу позже.</p></body></html>",
                 status_code=503,
             )
         return FileResponse(file_path)
